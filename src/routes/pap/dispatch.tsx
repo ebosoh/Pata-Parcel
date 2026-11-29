@@ -1322,6 +1322,7 @@ export function PapDispatchPage() {
             </DialogHeader>
             <DispatchForm
               mode="staff"
+              hideSendingFee={isAssistant}
               destinations={destinations}
               onSubmit={createParcel}
               onSuccess={() => {

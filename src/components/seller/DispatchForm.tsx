@@ -80,6 +80,8 @@ interface DispatchFormProps {
   mode?: 'seller' | 'buyer' | 'staff';
   /** Explicitly toggle goods payment section visibility */
   hideGoodsPayment?: boolean;
+  /** Hide the 2. Sending Fee section (e.g. for PAP Internal Pick-up Hub) */
+  hideSendingFee?: boolean;
 }
 
 export function DispatchForm({
@@ -89,6 +91,7 @@ export function DispatchForm({
   onCancel,
   mode = 'seller',
   hideGoodsPayment: _hideGoodsPayment = false,
+  hideSendingFee = false,
 }: DispatchFormProps) {
   const isBuyer = mode === 'buyer';
   const isStaff = mode === 'staff';
@@ -459,70 +462,72 @@ export function DispatchForm({
       )}
 
       {/* 3. Package & Pricing */}
-      <div className="space-y-3 rounded-xl border border-border/90 bg-card p-4 shadow-md">
-        {isStaff && (
-          <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
-            2. Sending Fee
-          </h3>
-        )}
+      {(!isStaff || !hideSendingFee) && (
+        <div className="space-y-3 rounded-xl border border-border/90 bg-card p-4 shadow-md">
+          {isStaff && (
+            <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+              2. Sending Fee
+            </h3>
+          )}
 
-        {!isStaff && (
-          <div className="space-y-2">
-            <Label className="text-xs font-medium">
-              Screenshot (Optional)
-            </Label>
-            <ProductScanner
-              file={productImageFile}
-              previewUrl={productImagePreview}
-              onChange={(file, url) => {
-                if (productImagePreview && productImagePreview !== url) {
-                  URL.revokeObjectURL(productImagePreview);
-                }
-                setProductImageFile(file);
-                setProductImagePreview(url);
-              }}
-            />
-          </div>
-        )}
-
-        {isStaff && (
-          <>
+          {!isStaff && (
             <div className="space-y-2">
-              <Label htmlFor="sending_fee" className="text-xs font-medium">
-                Sending Fee (KES) *
+              <Label className="text-xs font-medium">
+                Screenshot (Optional)
               </Label>
-              <Input
-                id="sending_fee"
-                type="number"
-                min="0"
-                step="10"
-                inputMode="numeric"
-                placeholder={String(STAFF_SENDING_FEE)}
-                value={sendingFee ?? ''}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setSendingFee(raw === '' ? null : Math.max(0, parseInt(raw) || 0));
+              <ProductScanner
+                file={productImageFile}
+                previewUrl={productImagePreview}
+                onChange={(file, url) => {
+                  if (productImagePreview && productImagePreview !== url) {
+                    URL.revokeObjectURL(productImagePreview);
+                  }
+                  setProductImageFile(file);
+                  setProductImagePreview(url);
                 }}
-                className="h-10 text-sm"
               />
             </div>
+          )}
 
-            {/* Auto Calculation Banner */}
-            <div className="rounded-lg bg-secondary/30 p-3 border border-secondary">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs text-foreground font-semibold">
-                  <Calculator className="h-4 w-4 text-primary" />
-                  <span>Total Sending Fee:</span>
-                </div>
-                <span className="text-base font-extrabold text-primary">
-                  {`KES ${totalSendingFee}`}
-                </span>
+          {isStaff && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="sending_fee" className="text-xs font-medium">
+                  Sending Fee (KES) *
+                </Label>
+                <Input
+                  id="sending_fee"
+                  type="number"
+                  min="0"
+                  step="10"
+                  inputMode="numeric"
+                  placeholder={String(STAFF_SENDING_FEE)}
+                  value={sendingFee ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setSendingFee(raw === '' ? null : Math.max(0, parseInt(raw) || 0));
+                  }}
+                  className="h-10 text-sm"
+                />
               </div>
-            </div>
-          </>
-        )}
 
-      </div>
+              {/* Auto Calculation Banner */}
+              <div className="rounded-lg bg-secondary/30 p-3 border border-secondary">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs text-foreground font-semibold">
+                    <Calculator className="h-4 w-4 text-primary" />
+                    <span>Total Sending Fee:</span>
+                  </div>
+                  <span className="text-base font-extrabold text-primary">
+                    {`KES ${totalSendingFee}`}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex gap-2 pt-2">
