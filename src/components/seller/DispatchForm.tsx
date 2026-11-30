@@ -11,7 +11,7 @@ import {
 } from '@/lib/constants';
 import type { SendingMethod, Destination } from '@/types/database';
 import type { CreateParcelInput } from '@/hooks/useParcels';
-import { Send, Loader2, Calculator, AlertCircle } from 'lucide-react';
+import { Send, Loader2, Calculator, AlertCircle, FileText } from 'lucide-react';
 import { STAFF_SENDING_FEE } from '@/lib/internalPickup';
 import { DestinationCombobox } from '@/components/seller/DestinationCombobox';
 import { trackSellerCreateDispatch } from '@/lib/analytics';
@@ -108,6 +108,9 @@ export function DispatchForm({
   // Product screenshot state
   const [productImageFile, setProductImageFile] = useState<File | null>(null);
   const [productImagePreview, setProductImagePreview] = useState<string | null>(null);
+
+  // Item description (buyer mode — alternative/addition to screenshot)
+  const [itemDescription, setItemDescription] = useState('');
 
   useEffect(() => () => {
     if (productImagePreview) URL.revokeObjectURL(productImagePreview);
@@ -295,7 +298,7 @@ export function DispatchForm({
       psv_sacco: !isStaff && (sendingMethod === 'psv' || sendingMethod === 'psv_driver') ? (psvSacco || null) : null,
       pick_point: !isStaff && sendingMethod === 'door_to_door' ? pickPoint.trim() : null,
       package_type: finalPackageType,
-      package_description: null,
+      package_description: isBuyer ? (itemDescription.trim() || null) : null,
       sending_fee: totalSendingFee,
       goods_amount: null,
       payment_code: null,
@@ -336,6 +339,7 @@ export function DispatchForm({
       setDestination('');
       setDeliverySacco('');
       setPickPoint('');
+      setItemDescription('');
       if (productImagePreview) URL.revokeObjectURL(productImagePreview);
       setProductImageFile(null);
       setProductImagePreview(null);
@@ -486,6 +490,28 @@ export function DispatchForm({
                   setProductImagePreview(url);
                 }}
               />
+            </div>
+          )}
+
+          {/* Item(s) Description — for live TikTok viewers who can't screenshot */}
+          {isBuyer && (
+            <div className="space-y-2">
+              <Label htmlFor="item_description" className="text-xs font-medium flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                Item(s) Description
+                <span className="text-muted-foreground font-normal">(Optional)</span>
+              </Label>
+              <textarea
+                id="item_description"
+                rows={3}
+                placeholder="e.g. Blue denim jacket, size L — the one shown at 3:45 in the live"
+                value={itemDescription}
+                onChange={(e) => setItemDescription(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none"
+              />
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Can't take a screenshot? Describe the item(s) you're ordering so the seller can identify them.
+              </p>
             </div>
           )}
 
