@@ -24,6 +24,9 @@ import {
   MapPin, 
   Package, 
   Loader2,
+  Heart,
+  MessageSquareHeart,
+  User,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatPhoneDisplay, isValidKenyanPhone } from '@/lib/constants';
@@ -64,6 +67,28 @@ function getComplaintStatusBadge(status: ComplaintStatus) {
     default:
       return <Badge variant="outline">{status}</Badge>;
   }
+}
+
+function getSourceBadge(source?: string, noteType?: string) {
+  if (source === 'buyer') {
+    if (noteType === 'thankyou') {
+      return (
+        <Badge variant="outline" className="bg-pink-50 text-pink-600 border-pink-200 dark:bg-pink-950/40 dark:text-pink-400 flex items-center gap-1">
+          <Heart className="h-3 w-3" /> Thank You
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-400 flex items-center gap-1">
+        <MessageSquareHeart className="h-3 w-3" /> From Buyer
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900/40 dark:text-slate-400 flex items-center gap-1">
+      <User className="h-3 w-3" /> Self-reported
+    </Badge>
+  );
 }
 
 function SellerComplaintsPage() {
@@ -180,9 +205,9 @@ function SellerComplaintsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-foreground">Buyer Complaints</h1>
+            <h1 className="text-xl font-bold text-foreground">Issues & Notes</h1>
             <p className="text-xs text-muted-foreground">
-              Report missing packages, delays, or issues for Pata Parcel operations team to investigate
+              Buyer messages and delivery complaints for your Pata Parcel shipments
             </p>
           </div>
 
@@ -305,9 +330,9 @@ function SellerComplaintsPage() {
         ) : complaints.length === 0 ? (
           <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-border bg-card/50">
             <CheckCircle className="h-12 w-12 mx-auto text-emerald-500/70 mb-3" />
-            <h2 className="font-semibold text-foreground text-sm">No active complaints</h2>
+            <h2 className="font-semibold text-foreground text-sm">No active issues or notes</h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-              All your buyers' parcels are running smoothly! If any customer calls with a delivery concern, click "Report Issue" above.
+              All clear! Buyer messages and self-reported issues will appear here. You can also click "Report Issue" to log a delivery concern.
             </p>
           </div>
         ) : (
@@ -321,28 +346,38 @@ function SellerComplaintsPage() {
                       <span className="flex items-center gap-1">
                         <Phone className="h-3 w-3 text-primary" /> {formatPhoneDisplay(c.buyer_phone)}
                       </span>
-                      <span>·</span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-3 w-3 text-primary" /> {c.destination}
-                      </span>
+                      {(c as any).destination && (
+                        <>
+                          <span>·</span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3 text-primary" /> {(c as any).destination}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <div>
-                    {getComplaintStatusBadge(c.status)}
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    {getSourceBadge((c as any).source, (c as any).note_type)}
+                    {(c as any).note_type !== 'thankyou' && getComplaintStatusBadge(c.status)}
                   </div>
                 </div>
 
                 <div className="bg-muted/30 p-2.5 rounded-lg border border-border/50 text-xs">
-                  <p className="text-foreground font-medium mb-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Package className="h-3 w-3" /> Item: {c.package_type}
-                  </p>
+                  {(c as any).package_type && (c as any).source !== 'buyer' && (
+                    <p className="text-foreground font-medium mb-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <Package className="h-3 w-3" /> Item: {c.package_type}
+                    </p>
+                  )}
                   <p className="text-foreground/90">{c.issue_description}</p>
                 </div>
 
                 <div className="flex justify-between items-center text-[10px] text-muted-foreground pt-1">
-                  <span>Reported on {new Date(c.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                  <span>Received on {new Date(c.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
-                <ComplaintActions complaint={c} onResolved={(id) => setComplaints(current => current.filter(item => item.id !== id))} />
+                {/* Only show resolve/actions for actual complaints, not thank-you notes */}
+                {(c as any).note_type !== 'thankyou' && (
+                  <ComplaintActions complaint={c} onResolved={(id) => setComplaints(current => current.filter(item => item.id !== id))} />
+                )}
               </Card>
             ))}
           </div>

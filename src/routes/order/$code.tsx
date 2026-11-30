@@ -6,7 +6,17 @@ import { paymentCodeRejection } from '@/lib/paymentCode';
 import { trackBuyerOrderSubmit } from '@/lib/analytics';
 import type { CreateParcelInput } from '@/hooks/useParcels';
 import type { Destination } from '@/types/database';
-import { CheckCircle2, Loader2, PackageCheck, ShieldCheck, AlertCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  Loader2,
+  PackageCheck,
+  ShieldCheck,
+  AlertCircle,
+  ShoppingCart,
+  MessageSquareHeart,
+  AlertTriangle,
+  Heart,
+} from 'lucide-react';
 
 export const Route = createFileRoute('/order/$code')({
   head: () => ({
@@ -24,6 +34,8 @@ export const Route = createFileRoute('/order/$code')({
 });
 
 type Seller = { business_name: string | null; owner_name: string; location: string | null };
+type Mode = 'choose' | 'order' | 'note';
+type NoteType = 'complaint' | 'thankyou';
 
 function BuyerOrderPage() {
   const { code } = Route.useParams();
@@ -32,6 +44,18 @@ function BuyerOrderPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [doneRef, setDoneRef] = useState<string | null>(null);
+
+  // Mode: choose | order | note
+  const [mode, setMode] = useState<Mode>('choose');
+
+  // Note form state
+  const [noteType, setNoteType] = useState<NoteType>('complaint');
+  const [noteName, setNoteName] = useState('');
+  const [notePhone, setNotePhone] = useState('');
+  const [noteMessage, setNoteMessage] = useState('');
+  const [noteSubmitting, setNoteSubmitting] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [noteDone, setNoteDone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +138,44 @@ function BuyerOrderPage() {
     return { data, error };
   };
 
+  const submitNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNoteError(null);
+
+    if (!noteName.trim()) {
+      setNoteError('Please enter your name.');
+      return;
+    }
+    if (!notePhone.trim()) {
+      setNoteError('Please enter your phone number.');
+      return;
+    }
+    if (!noteMessage.trim()) {
+      setNoteError('Please write your message.');
+      return;
+    }
+
+    setNoteSubmitting(true);
+    try {
+      const { error } = await supabase.rpc('submit_buyer_note' as any, {
+        _code: code,
+        _buyer_name: noteName.trim(),
+        _buyer_phone: notePhone.trim(),
+        _note_type: noteType,
+        _note_message: noteMessage.trim(),
+      });
+      if (error) {
+        setNoteError(error.message || 'Could not send your note. Please try again.');
+      } else {
+        setNoteDone(true);
+      }
+    } catch (err: any) {
+      setNoteError(err.message || 'Network error. Please try again.');
+    } finally {
+      setNoteSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-muted/20">
       <header className="border-b-4 border-secondary bg-primary px-4 py-4 text-primary-foreground">
@@ -149,6 +211,7 @@ function BuyerOrderPage() {
             )}
           </div>
         ) : doneRef ? (
+          /* ── Order submitted success ── */
           <div className="rounded-2xl border border-primary/30 bg-card p-6 text-center shadow-md">
             <CheckCircle2 className="mx-auto mb-3 h-14 w-14 text-primary" />
             <h1 className="text-xl font-extrabold text-foreground">Order details sent!</h1>
@@ -158,10 +221,28 @@ function BuyerOrderPage() {
             <p className="mt-4 text-xs text-muted-foreground">Your tracking code</p>
             <p className="font-mono text-lg font-bold text-primary">{doneRef}</p>
           </div>
+        ) : noteDone ? (
+          /* ── Note submitted success ── */
+          <div className="rounded-2xl border border-primary/30 bg-card p-6 text-center shadow-md">
+            {noteType === 'thankyou' ? (
+              <Heart className="mx-auto mb-3 h-14 w-14 text-pink-500" />
+            ) : (
+              <CheckCircle2 className="mx-auto mb-3 h-14 w-14 text-primary" />
+            )}
+            <h1 className="text-xl font-extrabold text-foreground">
+              {noteType === 'thankyou' ? 'Thank you sent! 🎉' : 'Your complaint has been sent!'}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {noteType === 'thankyou'
+                ? `${sellerName} will see your kind words. Thank you for the love!`
+                : `${sellerName} has received your complaint and will follow up with you.`}
+            </p>
+          </div>
         ) : (
           <>
+            {/* ── Seller info card ── */}
             <div className="rounded-2xl border border-border/90 bg-card p-4 shadow-md">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">You're ordering from</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">You're connecting with</p>
               <h1 className="mt-0.5 text-xl font-extrabold text-foreground">{sellerName}</h1>
               {seller.location && <p className="text-xs text-muted-foreground">{seller.location}</p>}
               <div className="mt-3 flex gap-3 text-[11px] text-muted-foreground">
@@ -169,7 +250,168 @@ function BuyerOrderPage() {
                 <span className="flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Payment checked by seller</span>
               </div>
             </div>
-            <DispatchForm mode="buyer" destinations={destinations} onSubmit={submit} />
+
+            {/* ── Mode chooser (always visible unless a mode is active on mobile) ── */}
+            {mode === 'choose' && (
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMode('order')}
+                  className="flex flex-col items-center gap-2 rounded-2xl border-2 border-primary/30 bg-card p-5 text-center shadow-sm transition hover:border-primary hover:shadow-md active:scale-95"
+                >
+                  <ShoppingCart className="h-9 w-9 text-primary" />
+                  <span className="text-sm font-bold text-foreground">Order Goods</span>
+                  <span className="text-[11px] text-muted-foreground leading-snug">Send your delivery details to this seller</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMode('note')}
+                  className="flex flex-col items-center gap-2 rounded-2xl border-2 border-secondary/40 bg-card p-5 text-center shadow-sm transition hover:border-secondary hover:shadow-md active:scale-95"
+                >
+                  <MessageSquareHeart className="h-9 w-9 text-secondary" />
+                  <span className="text-sm font-bold text-foreground">Send a Note</span>
+                  <span className="text-[11px] text-muted-foreground leading-snug">Complaint or thank‑you message</span>
+                </button>
+              </div>
+            )}
+
+            {/* ── Order form ── */}
+            {mode === 'order' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMode('choose')}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition"
+                >
+                  ← Back
+                </button>
+                <DispatchForm mode="buyer" destinations={destinations} onSubmit={submit} />
+              </>
+            )}
+
+            {/* ── Note form ── */}
+            {mode === 'note' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMode('choose')}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition"
+                >
+                  ← Back
+                </button>
+
+                <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-md space-y-4">
+                  <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                    <MessageSquareHeart className="h-5 w-5 text-secondary" />
+                    Send a Note to {sellerName}
+                  </h2>
+
+                  {/* Note type toggle */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNoteType('complaint')}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-xs font-semibold transition ${
+                        noteType === 'complaint'
+                          ? 'border-destructive bg-destructive/10 text-destructive'
+                          : 'border-border bg-muted/30 text-muted-foreground hover:border-destructive/40'
+                      }`}
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Complaint
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNoteType('thankyou')}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-xs font-semibold transition ${
+                        noteType === 'thankyou'
+                          ? 'border-pink-400 bg-pink-50 text-pink-600 dark:bg-pink-950/40 dark:text-pink-400'
+                          : 'border-border bg-muted/30 text-muted-foreground hover:border-pink-300'
+                      }`}
+                    >
+                      <Heart className="h-3.5 w-3.5" />
+                      Thank You
+                    </button>
+                  </div>
+
+                  <form onSubmit={submitNote} className="space-y-3">
+                    {noteError && (
+                      <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive">
+                        {noteError}
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      <label htmlFor="note_name" className="block text-xs font-medium text-foreground">
+                        Your Name *
+                      </label>
+                      <input
+                        id="note_name"
+                        type="text"
+                        required
+                        placeholder="e.g. Grace Wanjiku"
+                        value={noteName}
+                        onChange={(e) => setNoteName(e.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="note_phone" className="block text-xs font-medium text-foreground">
+                        Your Phone Number *
+                      </label>
+                      <input
+                        id="note_phone"
+                        type="tel"
+                        required
+                        placeholder="e.g. 0712 345 678"
+                        value={notePhone}
+                        onChange={(e) => setNotePhone(e.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="note_message" className="block text-xs font-medium text-foreground">
+                        {noteType === 'thankyou' ? 'Your Message *' : 'Describe the Issue *'}
+                      </label>
+                      <textarea
+                        id="note_message"
+                        required
+                        rows={4}
+                        placeholder={
+                          noteType === 'thankyou'
+                            ? 'e.g. My package arrived safely, great service!'
+                            : 'e.g. Package not received, wrong size delivered…'
+                        }
+                        value={noteMessage}
+                        onChange={(e) => setNoteMessage(e.target.value)}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={noteSubmitting}
+                      className={`w-full inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition disabled:opacity-60 ${
+                        noteType === 'thankyou'
+                          ? 'bg-pink-500 text-white hover:bg-pink-600'
+                          : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                      }`}
+                    >
+                      {noteSubmitting ? (
+                        <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</>
+                      ) : noteType === 'thankyou' ? (
+                        <><Heart className="h-4 w-4" /> Send Thank You</>
+                      ) : (
+                        <><AlertTriangle className="h-4 w-4" /> Submit Complaint</>
+                      )}
+                    </button>
+                  </form>
+                </div>
+              </>
+            )}
           </>
         )}
         <p className="pt-2 text-center text-[11px] text-muted-foreground">

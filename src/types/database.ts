@@ -192,6 +192,8 @@ export type Database = {
           package_type: string;
           issue_description: string;
           status: ComplaintStatus;
+          source: 'seller' | 'buyer';
+          note_type: 'complaint' | 'thankyou';
           created_at: string;
           resolved_at: string | null;
         };
@@ -205,6 +207,8 @@ export type Database = {
           package_type: string;
           issue_description: string;
           status?: ComplaintStatus;
+          source?: 'seller' | 'buyer';
+          note_type?: 'complaint' | 'thankyou';
           created_at?: string;
           resolved_at?: string | null;
         };
@@ -218,6 +222,8 @@ export type Database = {
           package_type?: string;
           issue_description?: string;
           status?: ComplaintStatus;
+          source?: 'seller' | 'buyer';
+          note_type?: 'complaint' | 'thankyou';
           created_at?: string;
           resolved_at?: string | null;
         };
@@ -320,6 +326,16 @@ export type Database = {
           _product_image_url?: string | null;
         };
         Returns: string;
+      };
+      submit_buyer_note: {
+        Args: {
+          _code: string;
+          _buyer_name: string;
+          _buyer_phone: string;
+          _note_type: 'complaint' | 'thankyou';
+          _note_message: string;
+        };
+        Returns: void;
       };
       seller_set_parcel_payment: { Args: { _parcel_id: string; _goods_paid: boolean; _fee_status: string }; Returns: undefined };
       seller_verify_and_dispatch: { Args: { _parcel_id: string }; Returns: undefined };
