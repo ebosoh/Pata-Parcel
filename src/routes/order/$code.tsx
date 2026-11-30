@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { supabase } from '@/lib/supabase';
 import { DispatchForm } from '@/components/seller/DispatchForm';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { paymentCodeRejection } from '@/lib/paymentCode';
 import { trackBuyerOrderSubmit } from '@/lib/analytics';
 import type { CreateParcelInput } from '@/hooks/useParcels';
@@ -242,9 +243,19 @@ function BuyerOrderPage() {
           <>
             {/* ── Seller info card ── */}
             <div className="rounded-2xl border border-border/90 bg-card p-4 shadow-md">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">You're connecting with</p>
-              <h1 className="mt-0.5 text-xl font-extrabold text-foreground">{sellerName}</h1>
-              {seller.location && <p className="text-xs text-muted-foreground">{seller.location}</p>}
+              <div className="flex items-center gap-3">
+                <Avatar className="h-16 w-16 border border-border">
+                  <AvatarImage src={`/api/public/order-avatar/${encodeURIComponent(code)}`} alt={`${sellerName} profile picture`} className="object-cover" />
+                  <AvatarFallback className="text-lg font-bold text-primary">
+                    {sellerName.trim().split(/\s+/).slice(0, 2).map((name) => name.charAt(0)).join('').toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">You're connecting with</p>
+                  <h1 className="mt-0.5 break-words text-xl font-extrabold text-foreground">{sellerName}</h1>
+                  {seller.location && <p className="break-words text-xs text-muted-foreground">{seller.location}</p>}
+                </div>
+              </div>
               <div className="mt-3 flex gap-3 text-[11px] text-muted-foreground">
                 <span className="flex items-center gap-1"><PackageCheck className="h-3.5 w-3.5 text-primary" /> Tracked delivery</span>
                 <span className="flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Payment checked by seller</span>

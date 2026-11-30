@@ -123,7 +123,7 @@ export function BottomNav({ role }: BottomNavProps) {
       <div className="mx-auto flex h-16 max-w-lg items-center justify-around">
         {/* Main nav items */}
         {main.map((item) => {
-          const path = item.to.split('?')[0];
+          const path = item.to.split('?')[0] ?? item.to;
           const isActive = location.pathname.startsWith(path);
           const Icon = item.icon;
           return (
