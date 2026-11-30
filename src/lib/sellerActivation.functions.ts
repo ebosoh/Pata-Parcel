@@ -1,40 +1,79 @@
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { sellerAccountAction } from '@/lib/sellerActivation';
+import { supabase } from '@/lib/supabase';
+import { sellerAccountAction, type SellerAccountStatus } from '@/lib/sellerActivation';
 
-export const manageSellerActivation = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ sellerId: z.string().uuid(), activate: z.boolean() }).parse(input))
-  .handler(async ({ data, context }) => {
-    // Verify the caller through their protected role row before loading privileged auth.
-    const { data: admin, error: roleError } = await context.supabase.rpc('has_role', {
-      _user_id: context.userId, _role: 'pap_admin',
-    });
-    if (roleError || admin !== true) throw new Error('Only admins can activate seller accounts.');
-    const { data: profile, error: profileError } = await context.supabase.from('profiles')
-      .select('id').eq('id', data.sellerId).maybeSingle();
-    // Staff roles are protected; profiles.role is not an authorization source.
-    // Admins cannot read other role rows via RLS, so use scoped has_role checks.
-    const checks = await Promise.all(['pap_admin', 'pap_staff', 'assistant_staff'].map((role) =>
-      context.supabase.rpc('has_role', { _user_id: data.sellerId, _role: role as 'pap_admin' | 'pap_staff' | 'assistant_staff' })));
-    if (profileError || !profile || checks.some((check) => check.error || check.data === true)) {
-      throw new Error('This action is only available for seller accounts.');
-    }
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    return sellerAccountAction({
-      isAdmin: async () => true,
-      isSeller: async () => true,
+interface ActivateRpcResponse {
+  success?: boolean;
+  email?: string;
+  message?: string;
+  error?: string;
+}
+
+/**
+ * Queries or confirms a seller's email status through admin-checked Postgres
+ * SECURITY DEFINER RPCs so hosted builds work with the browser Supabase client
+ * configured in vite.config.ts without server-side SUPABASE_* env vars.
+ */
+export async function manageSellerActivation(
+  sellerId: string,
+  activate: boolean,
+): Promise<SellerAccountStatus> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) {
+    throw new Error('Only admins can activate seller accounts.');
+  }
+
+  let activatedEmail: string | null = null;
+
+  return sellerAccountAction(
+    {
+      isAdmin: async () => {
+        const { data, error } = await supabase.rpc('has_role', {
+          _user_id: authData.user.id,
+          _role: 'pap_admin',
+        });
+        return !error && data === true;
+      },
+      isSeller: async (id) => {
+        const checks = await Promise.all(
+          (['pap_admin', 'pap_staff', 'assistant_staff'] as const).map((role) =>
+            supabase.rpc('has_role', { _user_id: id, _role: role }),
+          ),
+        );
+        return !checks.some((check) => check.error || check.data === true);
+      },
       getStatus: async (id) => {
-        const { data: account, error } = await supabaseAdmin.auth.admin.getUserById(id);
-        if (error || !account.user) throw new Error('Could not load this seller account.');
-        const bannedUntil = account.user.banned_until;
-        const blocked = Boolean(bannedUntil && Date.parse(bannedUntil) > Date.now());
-        return { email: account.user.email || '', active: Boolean(account.user.email_confirmed_at) && !blocked, blocked };
+        const { data, error } = await supabase.rpc('admin_get_sellers_auth_status', {});
+        if (error) {
+          throw new Error(error.message || 'Could not load this seller account.');
+        }
+        const match = (data || []).find((row) => row.id === id);
+        if (!match) {
+          if (activatedEmail) {
+            return { email: activatedEmail, active: true, blocked: false };
+          }
+          throw new Error('Could not load this seller account.');
+        }
+        return {
+          email: match.email || '',
+          active: Boolean(match.email_confirmed),
+          blocked: false,
+        };
       },
       confirmEmail: async (id) => {
-        const { error } = await supabaseAdmin.auth.admin.updateUserById(id, { email_confirm: true });
-        if (error) throw new Error('Could not activate this seller. Please try again.');
+        const { data, error } = await supabase.rpc('admin_activate_seller', {
+          _seller_id: id,
+        });
+        if (error) {
+          throw new Error(error.message || 'Could not activate this seller. Please try again.');
+        }
+        const result = (data ?? {}) as ActivateRpcResponse;
+        if (!result.success) {
+          throw new Error(result.error || 'Could not activate this seller. Please try again.');
+        }
+        activatedEmail = result.email ?? null;
       },
-    }, data.sellerId, data.activate);
-  });
+    },
+    sellerId,
+    activate,
+  );
+}

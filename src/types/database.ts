@@ -314,6 +314,8 @@ export type Database = {
     Functions: {
       has_role: { Args: { _user_id: string; _role: 'pap_admin' | 'pap_staff' | 'assistant_staff' }; Returns: boolean };
       admin_update_seller_profile: { Args: { _seller_id: string; _input: Json }; Returns: Json };
+      admin_activate_seller: { Args: { _seller_id: string }; Returns: Json };
+      admin_get_sellers_auth_status: { Args: Record<string, never>; Returns: { id: string; email: string; email_confirmed: boolean }[] };
       seller_create_parcel: { Args: { _input: Json }; Returns: Json };
       resolve_buyer_complaint: { Args: { p_complaint_id: string }; Returns: boolean };
       mark_receipt_shared_with_buyer: { Args: { p_receipt_id: string }; Returns: boolean };

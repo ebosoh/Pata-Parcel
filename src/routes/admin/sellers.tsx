@@ -42,8 +42,6 @@ import {
   Clock,
   ShieldCheck,
   FileText,
-  UserCheck,
-  AlertCircle,
 } from 'lucide-react';
 import { BUSINESS_TYPES, formatPhoneDisplay } from '@/lib/constants';
 import type { Parcel } from '@/types/database';
@@ -159,10 +157,9 @@ export function AdminSellersPage() {
       });
 
       // 3. Fetch email_confirmed status via admin RPC
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: authStatusData } = await (supabase as any).rpc('admin_get_sellers_auth_status');
+      const { data: authStatusData } = await supabase.rpc('admin_get_sellers_auth_status', {});
       const authStatusMap = new Map<string, { email: string; email_confirmed: boolean }>();
-      ((authStatusData as unknown as Array<{ id: string; email: string; email_confirmed: boolean }>) || []).forEach((row) => {
+      (authStatusData || []).forEach((row) => {
         authStatusMap.set(row.id, { email: row.email, email_confirmed: row.email_confirmed });
       });
 
@@ -747,17 +744,29 @@ export function AdminSellersPage() {
                 )}
 
                 {/* Quick Action Buttons */}
-                <AdminSellerActivation key={`activation-${selectedSeller.id}`} sellerId={selectedSeller.id} />
+                <AdminSellerActivation
+                  key={`activation-${selectedSeller.id}`}
+                  sellerId={selectedSeller.id}
+                  initialEmail={selectedSeller.email}
+                  initialConfirmed={selectedSeller.email_confirmed}
+                  onActivated={(status) => {
+                    const updated: SellerProfileItem = {
+                      ...selectedSeller,
+                      email: status.email || selectedSeller.email || null,
+                      email_confirmed: status.active,
+                    };
+                    setSelectedSeller(updated);
+                    setSellers((current) =>
+                      current.map((seller) => (seller.id === updated.id ? updated : seller)),
+                    );
+                  }}
+                />
                 {user && (
                   <AdminSellerProfileEditor
                     key={selectedSeller.id}
                     seller={selectedSeller}
                     userId={user.id}
                     onSaved={(updated) => {
-                      setSelectedSeller(updated);
-                      setSellers((current) => current.map((seller) => seller.id === updated.id ? updated : seller));
-                    }}
-                    onActivated={(updated) => {
                       setSelectedSeller(updated);
                       setSellers((current) => current.map((seller) => seller.id === updated.id ? updated : seller));
                     }}
