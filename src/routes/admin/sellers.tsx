@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
@@ -41,7 +41,9 @@ import {
   X,
   Clock,
   ShieldCheck,
-  FileText
+  FileText,
+  UserCheck,
+  AlertCircle,
 } from 'lucide-react';
 import { BUSINESS_TYPES, formatPhoneDisplay } from '@/lib/constants';
 import type { Parcel } from '@/types/database';
@@ -60,9 +62,9 @@ export const Route = createFileRoute('/admin/sellers')({
   }),
   head: () => ({
     meta: [
-      { title: 'Sellers Directory — Pata Parcel Admin' },
+      { title: 'Sellers Directory â€” Pata Parcel Admin' },
       { name: 'description', content: 'Database and profiles of all online sellers registered on Pata Parcel.' },
-      { property: 'og:title', content: 'Sellers Directory — Pata Parcel Admin' },
+      { property: 'og:title', content: 'Sellers Directory â€” Pata Parcel Admin' },
       { property: 'og:description', content: 'Database and profiles of all online sellers registered on Pata Parcel.' },
       { property: 'og:type', content: 'website' },
       { name: 'twitter:card', content: 'summary' },
@@ -156,9 +158,18 @@ export function AdminSellersPage() {
         parcelMap.set(p.seller_id, current);
       });
 
+      // 3. Fetch email_confirmed status via admin RPC
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: authStatusData } = await (supabase as any).rpc('admin_get_sellers_auth_status');
+      const authStatusMap = new Map<string, { email: string; email_confirmed: boolean }>();
+      ((authStatusData as unknown as Array<{ id: string; email: string; email_confirmed: boolean }>) || []).forEach((row) => {
+        authStatusMap.set(row.id, { email: row.email, email_confirmed: row.email_confirmed });
+      });
+
       const combined: SellerProfileItem[] = nonStaff.map((s) => {
         const stats = parcelMap.get(s.id) || { total: 0, delivered: 0, revenue: 0 };
-        return {
+        const authStatus = authStatusMap.get(s.id);
+        const item: SellerProfileItem = {
           id: s.id,
           owner_name: s.owner_name || '',
           business_name: s.business_name,
@@ -172,7 +183,12 @@ export function AdminSellersPage() {
           totalParcels: stats.total,
           deliveredParcels: stats.delivered,
           totalSendingFee: stats.revenue,
+          email: authStatus?.email ?? null,
         };
+        if (authStatus !== undefined) {
+          item.email_confirmed = authStatus.email_confirmed;
+        }
+        return item;
       });
 
       setSellers(combined);
@@ -434,10 +450,10 @@ export function AdminSellersPage() {
             >
               <option value="parcels_desc">Parcels: Most First</option>
               <option value="parcels_asc">Parcels: Least First</option>
-              <option value="business_asc">Business: A → Z</option>
-              <option value="business_desc">Business: Z → A</option>
-              <option value="name_asc">Owner Name: A → Z</option>
-              <option value="name_desc">Owner Name: Z → A</option>
+              <option value="business_asc">Business: A â†’ Z</option>
+              <option value="business_desc">Business: Z â†’ A</option>
+              <option value="name_asc">Owner Name: A â†’ Z</option>
+              <option value="name_desc">Owner Name: Z â†’ A</option>
               <option value="date_desc">Joined: Newest First</option>
               <option value="date_asc">Joined: Oldest First</option>
             </select>
@@ -524,7 +540,7 @@ export function AdminSellersPage() {
                               Owner: {seller.owner_name}
                             </p>
                           )}
-                          <div className="flex items-center gap-1.5 mt-1">
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                             {seller.business_type ? (
                               <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal">
                                 {seller.business_type}
@@ -537,6 +553,11 @@ export function AdminSellersPage() {
                             ) : (
                               <Badge variant="outline" className="text-[10px] py-0 px-1.5 text-muted-foreground font-normal">
                                 New
+                              </Badge>
+                            )}
+                            {seller.email_confirmed === false && (
+                              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-700 text-[10px] py-0 px-1.5 font-medium">
+                                Email Unconfirmed
                               </Badge>
                             )}
                           </div>
@@ -691,9 +712,39 @@ export function AdminSellersPage() {
                         <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
                         <span>Joined {new Date(selectedSeller.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                       </div>
+                      {selectedSeller.email && (
+                        <div className="flex items-center gap-1 w-full">
+                          <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+                          <span className="font-mono truncate">{selectedSeller.email}</span>
+                          {selectedSeller.email_confirmed === false && (
+                            <Badge className="ml-1 bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-700 text-[10px] py-0 px-1.5">
+                              Email Unconfirmed
+                            </Badge>
+                          )}
+                          {selectedSeller.email_confirmed === true && (
+                            <Badge className="ml-1 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-0 text-[10px] py-0 px-1.5">
+                              Email Verified
+                            </Badge>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
+
+                {/* Email unconfirmed alert banner */}
+                {selectedSeller.email_confirmed === false && (
+                  <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-3 text-xs text-amber-800 dark:text-amber-300">
+                    <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                    <div>
+                      <p className="font-semibold">Email Not Confirmed</p>
+                      <p className="mt-0.5 text-amber-700 dark:text-amber-400">
+                        This seller cannot log in because their email address has not been confirmed.
+                        Click <strong>Activate Account</strong> below to manually confirm it and allow login.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* Quick Action Buttons */}
                 <AdminSellerActivation key={`activation-${selectedSeller.id}`} sellerId={selectedSeller.id} />
@@ -703,6 +754,10 @@ export function AdminSellersPage() {
                     seller={selectedSeller}
                     userId={user.id}
                     onSaved={(updated) => {
+                      setSelectedSeller(updated);
+                      setSellers((current) => current.map((seller) => seller.id === updated.id ? updated : seller));
+                    }}
+                    onActivated={(updated) => {
                       setSelectedSeller(updated);
                       setSellers((current) => current.map((seller) => seller.id === updated.id ? updated : seller));
                     }}

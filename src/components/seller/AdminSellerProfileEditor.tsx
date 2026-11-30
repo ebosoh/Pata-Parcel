@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Pencil, Save, Upload, Loader2, Store, X } from 'lucide-react';
+﻿import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Pencil, Save, Upload, Loader2, Store, X, UserCheck, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { BUSINESS_TYPES, isValidKenyanPhone } from '@/lib/constants';
@@ -13,15 +13,17 @@ interface Props {
   seller: SellerProfileItem;
   userId: string;
   onSaved: (seller: SellerProfileItem) => void;
+  onActivated?: (seller: SellerProfileItem) => void;
 }
 
-export function AdminSellerProfileEditor({ seller, userId, onSaved }: Props) {
+export function AdminSellerProfileEditor({ seller, userId, onSaved, onActivated }: Props) {
   const [allowed, setAllowed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(seller);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [activating, setActivating] = useState(false);
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -82,13 +84,53 @@ export function AdminSellerProfileEditor({ seller, userId, onSaved }: Props) {
     }
   };
 
+  const handleActivate = async () => {
+    if (!confirm(`Manually activate the account for ${seller.owner_name}?\n\nThis will confirm their email so they can log in even if they never received or clicked the confirmation email.`)) return;
+    setActivating(true);
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error: rpcError } = await (supabase as any).rpc('admin_activate_seller', {
+        _seller_id: seller.id,
+      });
+      if (rpcError) throw rpcError;
+      const result = data as { success: boolean; error?: string; email?: string; message?: string };
+      if (!result?.success) throw new Error(result?.error || 'Activation failed.');
+      toast.success(`âœ… Account activated for ${seller.owner_name}. They can now log in.`);
+      onActivated?.({ ...seller, email_confirmed: true });
+    } catch (err: any) {
+      toast.error('Activation failed: ' + (err?.message || 'Unknown error'));
+    } finally {
+      setActivating(false);
+    }
+  };
+
   if (!allowed) return null;
   if (!editing) return (
-    <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => {
-      setDraft(seller); setPhoto(null); setError(''); setEditing(true);
-    }}>
-      <Pencil className="h-4 w-4" /> Edit Seller Profile
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => {
+        setDraft(seller); setPhoto(null); setError(''); setEditing(true);
+      }}>
+        <Pencil className="h-4 w-4" /> Edit Seller Profile
+      </Button>
+      {/* Show Activate button when seller email is unconfirmed */}
+      {seller.email_confirmed === false && (
+        <Button
+          type="button"
+          variant="default"
+          className="h-11 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+          disabled={activating}
+          onClick={handleActivate}
+        >
+          {activating ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
+          {activating ? 'Activatingâ€¦' : 'Activate Account'}
+        </Button>
+      )}
+      {seller.email_confirmed === true && (
+        <span className="inline-flex items-center gap-1.5 h-11 px-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 rounded-lg border border-emerald-200 dark:border-emerald-800">
+          <CheckCircle2 className="h-4 w-4" /> Email Verified
+        </span>
+      )}
+    </div>
   );
 
   return (
@@ -126,7 +168,7 @@ export function AdminSellerProfileEditor({ seller, userId, onSaved }: Props) {
       </fieldset>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="submit" className="h-11 flex-1 gap-2" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? 'Saving…' : 'Save Profile'}</Button>
+        <Button type="submit" className="h-11 flex-1 gap-2" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? 'Savingâ€¦' : 'Save Profile'}</Button>
         <Button type="button" variant="outline" className="h-11 gap-2" disabled={saving} onClick={() => { setEditing(false); setPhoto(null); }}><X className="h-4 w-4" /> Cancel</Button>
       </div>
     </form>

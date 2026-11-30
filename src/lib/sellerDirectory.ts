@@ -12,6 +12,10 @@ export interface SellerProfileItem {
   totalParcels?: number;
   deliveredParcels?: number;
   totalSendingFee?: number;
+  /** Email address from auth.users (populated for admin views) */
+  email?: string | null;
+  /** Whether the seller's email has been confirmed in auth.users */
+  email_confirmed?: boolean | undefined;
 }
 
 export type SellerSortOption =
