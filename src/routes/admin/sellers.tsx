@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { SellerDispatchesTable } from '@/components/seller/SellerDispatchesTable';
 import { AdminSellerProfileEditor } from '@/components/seller/AdminSellerProfileEditor';
+import { AdminSellerActivation } from '@/components/seller/AdminSellerActivation';
 import {
   Store,
   Search,
@@ -695,6 +696,7 @@ export function AdminSellersPage() {
                 </div>
 
                 {/* Quick Action Buttons */}
+                <AdminSellerActivation key={`activation-${selectedSeller.id}`} sellerId={selectedSeller.id} />
                 {user && (
                   <AdminSellerProfileEditor
                     key={selectedSeller.id}

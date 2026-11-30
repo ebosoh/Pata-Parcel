@@ -9,3 +9,4 @@
 - Mark staff-created dispatches with the parcel's order source, set only inside the scoped create function after a staff check, so Internal pick-up lists never depend on client-supplied flags or status guesses.
 - Edit other sellers' profiles only through the admin-role-checked profile RPC; keep avatar read access scoped to uploader, linked profile owner and admins so courier photo privacy is unchanged.
 - Buyer order links may serve only their linked seller's saved avatar through the code-scoped photo endpoint; validate avatar paths and keep the shared receipt bucket private so courier receipts never become public.
+- Seller email activation uses authenticated server functions with a protected admin-role check before Auth Admin access; confirm only the selected seller's email and never globally auto-confirm users or lift account blocks.
