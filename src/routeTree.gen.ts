@@ -30,6 +30,7 @@ import { Route as SellerDispatchRouteImport } from './routes/seller/dispatch'
 import { Route as SellerProfileRouteImport } from './routes/seller/profile'
 import { Route as SellerReceiptsRouteImport } from './routes/seller/receipts'
 import { Route as TrackCodeRouteImport } from './routes/track/$code'
+import { Route as ApiPublicOrderAvatarCodeRouteImport } from './routes/api/public/order-avatar/$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,12 @@ const TrackCodeRoute = TrackCodeRouteImport.update({
   path: '/track/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOrderAvatarCodeRoute =
+  ApiPublicOrderAvatarCodeRouteImport.update({
+    id: '/api/public/order-avatar/$code',
+    path: '/api/public/order-avatar/$code',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/receipts': typeof SellerReceiptsRoute
   '/track/$code': typeof TrackCodeRoute
+  '/api/public/order-avatar/$code': typeof ApiPublicOrderAvatarCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +190,7 @@ export interface FileRoutesByTo {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/receipts': typeof SellerReceiptsRoute
   '/track/$code': typeof TrackCodeRoute
+  '/api/public/order-avatar/$code': typeof ApiPublicOrderAvatarCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +215,7 @@ export interface FileRoutesById {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/receipts': typeof SellerReceiptsRoute
   '/track/$code': typeof TrackCodeRoute
+  '/api/public/order-avatar/$code': typeof ApiPublicOrderAvatarCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/receipts'
     | '/track/$code'
+    | '/api/public/order-avatar/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/receipts'
     | '/track/$code'
+    | '/api/public/order-avatar/$code'
   id:
     | '__root__'
     | '/'
@@ -277,6 +289,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/receipts'
     | '/track/$code'
+    | '/api/public/order-avatar/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +314,7 @@ export interface RootRouteChildren {
   SellerProfileRoute: typeof SellerProfileRoute
   SellerReceiptsRoute: typeof SellerReceiptsRoute
   TrackCodeRoute: typeof TrackCodeRoute
+  ApiPublicOrderAvatarCodeRoute: typeof ApiPublicOrderAvatarCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrackCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/order-avatar/$code': {
+      id: '/api/public/order-avatar/$code'
+      path: '/api/public/order-avatar/$code'
+      fullPath: '/api/public/order-avatar/$code'
+      preLoaderRoute: typeof ApiPublicOrderAvatarCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +498,7 @@ const rootRouteChildren: RootRouteChildren = {
   SellerProfileRoute: SellerProfileRoute,
   SellerReceiptsRoute: SellerReceiptsRoute,
   TrackCodeRoute: TrackCodeRoute,
+  ApiPublicOrderAvatarCodeRoute: ApiPublicOrderAvatarCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
