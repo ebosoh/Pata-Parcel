@@ -17,7 +17,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 DECLARE
-  _caller_role user_role;
+  _caller_role TEXT;
   _target_email TEXT;
 BEGIN
   -- 1. Verify caller is a pap_admin
@@ -77,7 +77,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 DECLARE
-  _caller_role user_role;
+  _caller_role TEXT;
 BEGIN
   SELECT role INTO _caller_role
   FROM profiles
