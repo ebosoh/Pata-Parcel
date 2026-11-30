@@ -13,23 +13,23 @@ interface NavItem {
 const SELLER_MAIN: NavItem[] = [
   { to: '/seller/dispatch',    label: 'Dispatch',  icon: Package    },
   { to: '/seller/receipts',    label: 'Receipts',  icon: FileText   },
-  { to: '/seller/complaints',  label: 'Issues',    icon: AlertCircle},
+  { to: '/seller/complaints',  label: 'Feedback',  icon: AlertCircle},
   { to: '/seller/profile',     label: 'Profile',   icon: User       },
 ];
 const SELLER_OVERFLOW: NavItem[] = [];
 
-// ── PAP Staff: Queue, Dispatch, Receipts visible; Issues + Profile in menu ──
+// ── PAP Staff: Queue, Dispatch, Receipts visible; Feedback + Profile in menu ─
 const PAP_STAFF_MAIN: NavItem[] = [
   { to: '/pap/queue',    label: 'Queue',    icon: Inbox      },
   { to: '/pap/dispatch', label: 'Dispatch', icon: Package    },
   { to: '/pap/receipts', label: 'Receipts', icon: FileText   },
 ];
 const PAP_STAFF_OVERFLOW: NavItem[] = [
-  { to: '/pap/issues',   label: 'Issues',   icon: AlertCircle},
+  { to: '/pap/issues',   label: 'Feedback', icon: AlertCircle},
   { to: '/pap/profile',  label: 'Profile',  icon: User       },
 ];
 
-// ── PAP Admin: Queue, Dispatch, Receipts visible; Stats, Staff, Issues in menu
+// ── PAP Admin: Queue, Dispatch, Receipts visible; Stats, Staff, Feedback in menu
 const PAP_ADMIN_MAIN: NavItem[] = [
   { to: '/pap/queue',    label: 'Queue',    icon: Inbox      },
   { to: '/pap/dispatch', label: 'Dispatch', icon: Package    },
@@ -42,7 +42,7 @@ const PAP_ADMIN_OVERFLOW: NavItem[] = [
   { to: '/admin/drivers',    label: 'Drivers',           icon: Truck      },
   { to: '/admin/dashboard',  label: 'Staff',             icon: LayoutDashboard},
   { to: '/admin/payments',   label: 'Payments',          icon: Banknote   },
-  { to: '/pap/issues',       label: 'Issues',            icon: AlertCircle},
+  { to: '/pap/issues',       label: 'Feedback',          icon: AlertCircle},
   { to: '/admin/blacklist',  label: 'Blacklist',         icon: ShieldAlert},
 ];
 

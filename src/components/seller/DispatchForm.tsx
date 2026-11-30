@@ -26,6 +26,7 @@ const BUYER_PROFILES_BY_PHONE_KEY = 'pap_buyer_profiles_by_phone';
 
 interface SavedBuyerProfile {
   name: string;
+  tiktok?: string;
   phone: string;
   town: string;
   deliverySacco?: string;
@@ -96,6 +97,7 @@ export function DispatchForm({
   const isBuyer = mode === 'buyer';
   const isStaff = mode === 'staff';
   // Form State
+  const [buyerTiktok, setBuyerTiktok] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [destination, setDestination] = useState('');
@@ -185,7 +187,12 @@ export function DispatchForm({
   const lastAutoFilledPhoneRef = useRef<string | null>(null);
 
   const applySavedBuyerProfile = (data: SavedBuyerProfile, overwriteExisting = false) => {
-    if (data.name && (overwriteExisting || !buyerName.trim())) setBuyerName(data.name);
+    const match = !data.tiktok && data.name ? data.name.match(/^(.*?)\s*\(@([^)]+)\)$/) : null;
+    const savedName = match ? (match[1]?.trim() ?? '') : data.name;
+    const savedTiktok = data.tiktok ?? (match ? (match[2]?.trim() ?? '') : '');
+
+    if (isBuyer && savedTiktok && (overwriteExisting || !buyerTiktok.trim())) setBuyerTiktok(savedTiktok);
+    if (savedName && (overwriteExisting || !buyerName.trim())) setBuyerName(savedName);
     if (data.town && (overwriteExisting || !destination.trim())) setDestination(data.town);
     if (data.deliverySacco && (overwriteExisting || !deliverySacco.trim())) {
       handleDeliverySaccoChange(data.deliverySacco);
@@ -213,7 +220,12 @@ export function DispatchForm({
       if (stored) {
         try {
           const data = JSON.parse(stored) as SavedBuyerProfile;
-          if (data.name) setBuyerName(data.name);
+          const match = !data.tiktok && data.name ? data.name.match(/^(.*?)\s*\(@([^)]+)\)$/) : null;
+          const savedName = match ? (match[1]?.trim() ?? '') : data.name;
+          const savedTiktok = data.tiktok ?? (match ? (match[2]?.trim() ?? '') : '');
+
+          if (savedTiktok) setBuyerTiktok(savedTiktok);
+          if (savedName) setBuyerName(savedName);
           if (data.phone) {
             setBuyerPhone(data.phone);
             lastAutoFilledPhoneRef.current = normalizeBuyerPhone(data.phone) || null;
@@ -247,13 +259,16 @@ export function DispatchForm({
     setFormError(null);
 
     // Validations
-    if (!buyerName.trim()) {
-      setFormError(isBuyer ? 'Please enter your name' : 'Please enter the buyer name');
+    const cleanTiktok = !isBuyer ? '' : buyerTiktok.trim().replace(/^@+/, '');
+    if (isBuyer && !cleanTiktok) {
+      setFormError('Please enter your TikTok name');
       return;
     }
 
-
-
+    if (!buyerName.trim()) {
+      setFormError(isBuyer ? 'Please enter the receiver name' : 'Please enter the buyer name');
+      return;
+    }
 
     const cleanPhone = buyerPhone.replace(/\s/g, '');
     if (!isValidKenyanPhone(cleanPhone)) {
@@ -288,7 +303,7 @@ export function DispatchForm({
       productImageUrl = await uploadProductImage(productImageFile);
     }
 
-    const finalBuyerName = buyerName.trim();
+    const finalBuyerName = cleanTiktok ? `${buyerName.trim()} (@${cleanTiktok})` : buyerName.trim();
 
     const result = await onSubmit({
       buyer_name: finalBuyerName,
@@ -313,7 +328,8 @@ export function DispatchForm({
       if (!isStaff) {
         saveBuyerProfile(
           {
-            name: finalBuyerName,
+            name: buyerName.trim(),
+            ...(cleanTiktok ? { tiktok: cleanTiktok } : {}),
             phone: cleanPhone,
             town: destination,
             deliverySacco: deliverySacco.trim(),
@@ -333,8 +349,8 @@ export function DispatchForm({
       }
       lastAutoFilledPhoneRef.current = null;
       // Reset form
+      setBuyerTiktok('');
       setBuyerName('');
-
       setBuyerPhone('');
       setDestination('');
       setDeliverySacco('');
@@ -364,9 +380,30 @@ export function DispatchForm({
           </h3>
         )}
 
+        {isBuyer && (
+          <div className="space-y-2">
+            <Label htmlFor="buyer_tiktok" className="text-xs font-medium">
+              TikTok Name *
+            </Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                @
+              </span>
+              <Input
+                id="buyer_tiktok"
+                placeholder=""
+                value={buyerTiktok}
+                onChange={(e) => setBuyerTiktok(e.target.value)}
+                required
+                className="h-10 pl-8 text-sm"
+              />
+            </div>
+          </div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor="buyer_name" className="text-xs font-medium">
-            Name *
+            {isBuyer ? 'Receiver Name *' : 'Name *'}
           </Label>
           <Input
             id="buyer_name"
@@ -380,7 +417,7 @@ export function DispatchForm({
 
         <div className="space-y-2">
           <Label htmlFor="buyer_phone" className="text-xs font-medium">
-            Mpesa Number *
+            {isBuyer ? 'Receiver Number *' : 'Mpesa Number *'}
           </Label>
           <div className="relative">
             <Input
