@@ -22,10 +22,12 @@ export type Database = {
           destination: string
           id: string
           issue_description: string
+          note_type: string
           package_type: string
           parcel_id: string | null
           resolved_at: string | null
           seller_id: string
+          source: string
           status: string
         }
         Insert: {
@@ -35,10 +37,12 @@ export type Database = {
           destination: string
           id?: string
           issue_description: string
+          note_type?: string
           package_type: string
           parcel_id?: string | null
           resolved_at?: string | null
           seller_id: string
+          source?: string
           status?: string
         }
         Update: {
@@ -48,10 +52,12 @@ export type Database = {
           destination?: string
           id?: string
           issue_description?: string
+          note_type?: string
           package_type?: string
           parcel_id?: string | null
           resolved_at?: string | null
           seller_id?: string
+          source?: string
           status?: string
         }
         Relationships: [
@@ -493,6 +499,16 @@ export type Database = {
       }
       seller_verify_and_dispatch: {
         Args: { _parcel_id: string }
+        Returns: undefined
+      }
+      submit_buyer_note: {
+        Args: {
+          _buyer_name: string
+          _buyer_phone: string
+          _code: string
+          _note_message: string
+          _note_type: string
+        }
         Returns: undefined
       }
       submit_buyer_order: {
