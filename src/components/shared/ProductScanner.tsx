@@ -48,9 +48,10 @@ interface Props {
   file: File | null;
   previewUrl: string | null;
   onChange: (file: File | null, previewUrl: string | null) => void;
+  galleryLabel?: string;
 }
 
-export function ProductScanner({ file, previewUrl, onChange }: Props) {
+export function ProductScanner({ file, previewUrl, onChange, galleryLabel = 'From Gallery' }: Props) {
   const [busy, setBusy] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -130,7 +131,7 @@ export function ProductScanner({ file, previewUrl, onChange }: Props) {
             className="h-auto min-h-14 flex-col gap-1 whitespace-normal border-dashed px-2 py-3 text-xs"
           >
             <ImageIcon className="h-5 w-5" />
-            From Gallery
+            {galleryLabel}
           </Button>
         </div>
       )}

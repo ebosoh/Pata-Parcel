@@ -482,6 +482,7 @@ export function DispatchForm({
               <ProductScanner
                 file={productImageFile}
                 previewUrl={productImagePreview}
+                galleryLabel={isBuyer ? 'Import Photo' : 'From Gallery'}
                 onChange={(file, url) => {
                   if (productImagePreview && productImagePreview !== url) {
                     URL.revokeObjectURL(productImagePreview);
