@@ -320,6 +320,7 @@ export type Database = {
       resolve_buyer_complaint: { Args: { p_complaint_id: string }; Returns: boolean };
       mark_receipt_shared_with_buyer: { Args: { p_receipt_id: string }; Returns: boolean };
       get_order_seller: { Args: { _code: string }; Returns: { business_name: string | null; owner_name: string; location: string | null }[] };
+      get_order_seller_avatar: { Args: { _code: string }; Returns: string | null };
       submit_buyer_order: {
         Args: {
           _code: string; _buyer_name: string; _buyer_phone: string; _destination: string; _sending_method: string;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { isOrderLinkCode, orderAvatarPath } from './orderAvatar';
 
 const photo = 'avatars/5fb4b3fa-dca2-4d4f-9ee2-545036e09115-1795014476671.jpeg';
+const adminUploadedPhoto = 'avatars/5fb4b3fa-dca2-4d4f-9ee2-545036e09115-8f31c2b4-1234-4a5b-9c8d-112233445566.png';
 
 test('buyer avatar access requires a seller order link, not a parcel tracking code', () => {
   assert.equal(isOrderLinkCode('8d328c6d0f'), true);
@@ -10,9 +11,11 @@ test('buyer avatar access requires a seller order link, not a parcel tracking co
   assert.equal(isOrderLinkCode('../receipts'), false);
 });
 
-test('buyer photo lookup permits saved seller avatars but rejects courier receipts', () => {
+test('buyer photo lookup permits saved seller avatars (self- and admin-uploaded) but rejects courier receipts', () => {
   assert.equal(orderAvatarPath(photo), photo);
+  assert.equal(orderAvatarPath(adminUploadedPhoto), adminUploadedPhoto);
   assert.equal(orderAvatarPath('parcels/receipt.jpeg'), null);
+  assert.equal(orderAvatarPath('receipts/receipt.jpeg'), null);
   assert.equal(orderAvatarPath('avatars/../receipt.jpeg'), null);
   assert.equal(orderAvatarPath(null), null);
 });

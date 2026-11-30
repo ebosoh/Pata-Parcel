@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { supabase } from '@/lib/supabase';
 import { DispatchForm } from '@/components/seller/DispatchForm';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { isOrderLinkCode, orderAvatarPath } from '@/lib/orderAvatar';
 import { paymentCodeRejection } from '@/lib/paymentCode';
 import { trackBuyerOrderSubmit } from '@/lib/analytics';
 import type { CreateParcelInput } from '@/hooks/useParcels';
@@ -41,6 +42,7 @@ type NoteType = 'complaint' | 'thankyou';
 function BuyerOrderPage() {
   const { code } = Route.useParams();
   const [seller, setSeller] = useState<Seller | null | undefined>(undefined);
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -60,7 +62,9 @@ function BuyerOrderPage() {
 
   useEffect(() => {
     let cancelled = false;
+    let objectUrlToRevoke: string | null = null;
     setSeller(undefined);
+    setAvatarUrl(undefined);
     setLoadError(null);
 
     const load = async () => {
@@ -83,6 +87,31 @@ function BuyerOrderPage() {
       }
     };
 
+    const loadAvatar = async () => {
+      if (!isOrderLinkCode(code)) return;
+      try {
+        const { data: rawPath, error } = await supabase.rpc('get_order_seller_avatar', { _code: code });
+        if (cancelled || error || !rawPath) return;
+        const path = orderAvatarPath(rawPath);
+        if (!path) return;
+
+        const { data: signed } = await supabase.storage.from('receipts').createSignedUrl(path, 3600);
+        if (cancelled) return;
+        if (signed?.signedUrl) {
+          setAvatarUrl(signed.signedUrl);
+          return;
+        }
+
+        const { data: blob } = await supabase.storage.from('receipts').download(path);
+        if (!cancelled && blob) {
+          objectUrlToRevoke = URL.createObjectURL(blob);
+          setAvatarUrl(objectUrlToRevoke);
+        }
+      } catch {
+        // Silently fall back to seller initials if avatar is unavailable
+      }
+    };
+
     const loadDestinations = async () => {
       try {
         const { data, error } = await supabase
@@ -99,10 +128,14 @@ function BuyerOrderPage() {
     };
 
     load();
+    loadAvatar();
     loadDestinations();
 
     return () => {
       cancelled = true;
+      if (objectUrlToRevoke) {
+        URL.revokeObjectURL(objectUrlToRevoke);
+      }
     };
   }, [code, retryCount]);
 
@@ -245,7 +278,9 @@ function BuyerOrderPage() {
             <div className="rounded-2xl border border-border/90 bg-card p-4 shadow-md">
               <div className="flex items-center gap-3">
                 <Avatar className="h-16 w-16 border border-border">
-                  <AvatarImage src={`/api/public/order-avatar/${encodeURIComponent(code)}`} alt={`${sellerName} profile picture`} className="object-cover" />
+                  {avatarUrl && (
+                    <AvatarImage src={avatarUrl} alt={`${sellerName} profile picture`} className="object-cover" />
+                  )}
                   <AvatarFallback className="text-lg font-bold text-primary">
                     {sellerName.trim().split(/\s+/).slice(0, 2).map((name) => name.charAt(0)).join('').toUpperCase()}
                   </AvatarFallback>
