@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { StorageImage } from '@/components/shared/StorageImage';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -576,15 +577,13 @@ export function AdminSellersPage() {
                             <span className="font-mono">{formatPhoneDisplay(seller.phone) || 'No phone'}</span>
                           </div>
                           {waDigits && (
-                            <a
-                              href={`https://wa.me/${waDigits}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <WhatsAppLink
+                              phone={waDigits}
                               className="text-[11px] text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-0.5"
                               title="Chat on WhatsApp"
                             >
                               <MessageCircle className="h-3 w-3" /> WhatsApp
-                            </a>
+                            </WhatsAppLink>
                           )}
                         </div>
 
@@ -774,14 +773,12 @@ export function AdminSellersPage() {
                 )}
                 <div className="flex flex-wrap gap-2">
                   {waRecipientFor(selectedSeller.phone) && (
-                    <a
-                      href={`https://wa.me/${waRecipientFor(selectedSeller.phone)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <WhatsAppLink
+                      phone={waRecipientFor(selectedSeller.phone)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition-colors"
                     >
                       <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Seller
-                    </a>
+                    </WhatsAppLink>
                   )}
 
                   {selectedSeller.phone && (

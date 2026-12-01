@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle, MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 import { supabase } from '@/lib/supabase';
 import type { Complaint } from '@/types/database';
 
@@ -33,7 +34,7 @@ export function ComplaintActions({ complaint, onResolved, disabled }: {
       {/^(254)[17]\d{8}$/.test(phone) && (
         <>
           <Button asChild variant="outline" className="min-h-11 text-xs">
-            <a href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer"><MessageCircle /> Chat on WhatsApp</a>
+            <WhatsAppLink phone={phone}><MessageCircle /> Chat on WhatsApp</WhatsAppLink>
           </Button>
           <Button asChild variant="outline" className="min-h-11 text-xs">
             <a href={`tel:+${phone}`}><Phone /> Call</a>

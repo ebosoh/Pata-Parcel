@@ -2,6 +2,7 @@ import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
 import { isInternalPickup } from '@/lib/internalPickup';
 import { PapDispatchTable } from '@/components/pap/PapDispatchTable';
 import { StorageImage } from '@/components/shared/StorageImage';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 import { TablePagination } from '@/components/shared/TablePagination';
 import { usePagination } from '@/hooks/usePagination';
 import { supabase } from '@/lib/supabase';
@@ -758,6 +759,20 @@ export function PapDispatchPage() {
                         <td className="px-3 py-2.5">
                           <div className="flex items-center justify-end gap-1.5">
                             <AdminParcelControls parcel={parcel} onChanged={refetch} />
+                            <Button
+                              asChild
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                            >
+                              <WhatsAppLink
+                                phone={parcel.buyer_phone}
+                                title="Chat with buyer on WhatsApp"
+                                aria-label={`WhatsApp ${parcel.buyer_name}`}
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </WhatsAppLink>
+                            </Button>
                             {!isDelivered ? (
                               <Button
                                 size="sm"
@@ -884,21 +899,20 @@ export function PapDispatchPage() {
                   <AdminParcelControls parcel={parcel} onChanged={refetch} />
                   {activeTab === 'internal' ? (
                     <>
-                      <a
-                        href={`https://wa.me/${(() => { const c = parcel.buyer_phone.replace(/\D/g, ''); return c.startsWith('0') ? `254${c.slice(1)}` : c.startsWith('254') ? c : `254${c}`; })()}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Chat with buyer on WhatsApp"
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 font-bold text-xs flex items-center gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
                       >
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 font-bold text-xs flex items-center gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
+                        <WhatsAppLink
+                          phone={parcel.buyer_phone}
+                          title="Chat with buyer on WhatsApp"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
                           WhatsApp
-                        </Button>
-                      </a>
+                        </WhatsAppLink>
+                      </Button>
                       {!isDelivered ? (
                         <Button
                           size="sm"
@@ -949,21 +963,20 @@ export function PapDispatchPage() {
                     </Button>
                   ) : (
                     <>
-                      <a
-                        href={`https://wa.me/${(() => { const c = parcel.buyer_phone.replace(/\D/g, ''); return c.startsWith('0') ? `254${c.slice(1)}` : c.startsWith('254') ? c : `254${c}`; })()}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Chat with buyer on WhatsApp"
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 font-bold text-xs flex items-center gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
                       >
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 font-bold text-xs flex items-center gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
+                        <WhatsAppLink
+                          phone={parcel.buyer_phone}
+                          title="Chat with buyer on WhatsApp"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
                           WhatsApp
-                        </Button>
-                      </a>
+                        </WhatsAppLink>
+                      </Button>
                       {parcel.sending_method === 'psv' && (
                         <Button
                           size="sm"

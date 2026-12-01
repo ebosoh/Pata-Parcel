@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 import { Copy, Check, Link2, Share2, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { trackSellerCopyOrderLink } from '@/lib/analytics';
@@ -52,9 +53,9 @@ export function OrderLinkCard({ code, businessName }: { code: string; businessNa
           {copied ? 'Copied' : 'Copy'}
         </Button>
         <Button asChild variant="outline" className="h-10 font-bold">
-          <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
+          <WhatsAppLink text={message}>
             <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
-          </a>
+          </WhatsAppLink>
         </Button>
         <Button type="button" variant="outline" onClick={share} disabled={!origin} className="h-10 font-bold">
           <Share2 className="mr-1 h-4 w-4" /> Share

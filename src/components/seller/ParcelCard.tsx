@@ -23,6 +23,7 @@ import {
 import type { Parcel, SendingMethod } from '@/types/database';
 import { formatPhoneDisplay } from '@/lib/constants';
 import { StorageImage } from '@/components/shared/StorageImage';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 
 interface ParcelCardProps {
   parcel: Parcel;
@@ -132,15 +133,13 @@ export function ParcelCard({ parcel, onChanged }: ParcelCardProps) {
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Phone className="h-3 w-3 text-primary" />
               <span>{formatPhoneDisplay(parcel.buyer_phone)}</span>
-              <a
-                href={`https://wa.me/${waPhone}`}
-                target="_blank"
-                rel="noreferrer"
+              <WhatsAppLink
+                phone={waPhone}
                 className="ml-1 text-emerald-600 hover:text-emerald-700 inline-flex items-center"
                 title="Chat on WhatsApp"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
-              </a>
+              </WhatsAppLink>
             </div>
           </div>
 

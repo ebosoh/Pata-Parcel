@@ -46,6 +46,10 @@ test('the wa.me link carries the buyer number and an encoded message', () => {
   const url = waShareUrl('254712345678', 'Receipt: https://example.test/r.jpg');
   assert.ok(url.startsWith('https://wa.me/254712345678?text='));
   assert.ok(url.includes('https%3A%2F%2Fexample.test%2Fr.jpg'));
+
+  const desktopUrl = waShareUrl('254712345678', 'Receipt: https://example.test/r.jpg', { desktop: true });
+  assert.ok(desktopUrl.startsWith('whatsapp://send?phone=254712345678&text='));
+  assert.ok(desktopUrl.includes('https%3A%2F%2Fexample.test%2Fr.jpg'));
 });
 
 test('shortenReceiptUrl shortens a long URL or falls back safely', async () => {

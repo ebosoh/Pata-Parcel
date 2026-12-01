@@ -1,4 +1,5 @@
 import { normalizeBuyerPhone } from '@/lib/complaints';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 /**
  * The buyer's number in the form WhatsApp links need (254XXXXXXXXX), or null
@@ -28,7 +29,7 @@ export async function shortenReceiptUrl(longUrl: string): Promise<string> {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 2200);
 
     const res = await fetch(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(longUrl)}`, {
       signal: controller.signal,
@@ -45,7 +46,7 @@ export async function shortenReceiptUrl(longUrl: string): Promise<string> {
     // Fall back to is.gd if TinyURL fails or times out
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3000);
+      const timer = setTimeout(() => controller.abort(), 1500);
 
       const res = await fetch(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(longUrl)}`, {
         signal: controller.signal,
@@ -86,7 +87,18 @@ export function buildReceiptShareMessage({
   return lines.join('\n');
 }
 
-/** wa.me link that opens a chat with the buyer and the receipt message typed in. */
-export function waShareUrl(recipientDigits: string, message: string): string {
-  return `https://wa.me/${recipientDigits}?text=${encodeURIComponent(message)}`;
+/**
+ * Link that opens a chat with the buyer and the receipt message typed in.
+ * Uses `whatsapp://send` on desktop (installed app) and `https://wa.me` on mobile.
+ */
+export function waShareUrl(
+  recipientDigits: string,
+  message: string,
+  options?: { desktop?: boolean },
+): string {
+  return buildWhatsAppUrl({
+    phone: recipientDigits,
+    text: message,
+    desktop: options?.desktop ?? false,
+  });
 }

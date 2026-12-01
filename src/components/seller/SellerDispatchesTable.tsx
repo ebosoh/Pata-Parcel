@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TrackingProgressBar } from './TrackingProgressBar';
 import { StorageImage } from '@/components/shared/StorageImage';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 import { TablePagination } from '@/components/shared/TablePagination';
 import { usePagination } from '@/hooks/usePagination';
 import {
@@ -274,21 +275,20 @@ export function SellerDispatchesTable({ parcels, onChanged }: SellerDispatchesTa
 
                     <TableCell className="text-right pr-4 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5 justify-end">
-                        <a
-                          href={`https://wa.me/${waPhone}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          title="WhatsApp buyer"
+                        <Button
+                          asChild
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
                         >
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                          <WhatsAppLink
+                            phone={waPhone}
+                            title="WhatsApp buyer"
                             aria-label={`WhatsApp ${parcel.buyer_name}`}
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
-                          </Button>
-                        </a>
+                          </WhatsAppLink>
+                        </Button>
 
                         {awaiting && (
                           <Button

@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/hooks/useAuth';
 import { TablePagination } from '@/components/shared/TablePagination';
+import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
 import { usePagination } from '@/hooks/usePagination';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -430,15 +431,13 @@ function AdminBlacklistPage() {
                                 <Phone className="h-3 w-3" /> Call
                               </a>
                               <span>·</span>
-                              <a
-                                href={`https://wa.me/254${item.normalizedPhone}`}
-                                target="_blank"
-                                rel="noreferrer"
+                              <WhatsAppLink
+                                phone={`254${item.normalizedPhone}`}
                                 className="text-emerald-600 hover:underline flex items-center gap-0.5"
                                 title="Chat on WhatsApp"
                               >
                                 WhatsApp
-                              </a>
+                              </WhatsAppLink>
                             </div>
                           </div>
                         </td>

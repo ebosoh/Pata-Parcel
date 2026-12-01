@@ -6,6 +6,7 @@ import {
   waRecipientFor,
   waShareUrl,
 } from '@/lib/receiptSharing';
+import { isDesktopDevice, triggerWhatsAppUrl } from '@/lib/whatsapp';
 import { trackShareReceiptWhatsApp } from '@/lib/analytics';
 
 const BUCKET = 'receipts';
@@ -40,7 +41,10 @@ export async function openReceiptInWhatsApp(share: ReceiptWhatsAppShare): Promis
   const path = toStoragePath(share.receiptImageUrl);
   if (!path) return { ok: false, message: 'This receipt photo is not available to send.' };
 
-  const tab = window.open('', '_blank');
+  const desktop = isDesktopDevice();
+  // On mobile, open the tab synchronously before awaiting so mobile popup blockers don't block it.
+  // On desktop, avoid opening any browser tab so the installed WhatsApp app opens directly.
+  const tab = desktop ? null : window.open('', '_blank');
 
   const { data: signed, error: signError } = await supabase.storage
     .from(BUCKET)
@@ -62,10 +66,16 @@ export async function openReceiptInWhatsApp(share: ReceiptWhatsAppShare): Promis
       saco: share.saco,
       receiptLink,
     }),
+    { desktop },
   );
 
-  if (tab && !tab.closed) tab.location.href = url;
-  else window.location.href = url;
+  if (desktop) {
+    triggerWhatsAppUrl(url);
+  } else if (tab && !tab.closed) {
+    tab.location.href = url;
+  } else {
+    window.location.href = url;
+  }
 
   trackShareReceiptWhatsApp({
     tracking_code: share.referenceNumber,
