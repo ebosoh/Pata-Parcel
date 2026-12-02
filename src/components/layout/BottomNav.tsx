@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, Link } from '@tanstack/react-router';
-import { BarChart3, Package, FileText, AlertCircle, LayoutDashboard, User, Inbox, Menu, X, Banknote, ShieldAlert, Activity, Truck, Store } from 'lucide-react';
+import { BarChart3, Package, FileText, AlertCircle, LayoutDashboard, User, Inbox, Menu, X, Banknote, ShieldAlert, Activity, Truck, Store, Layers } from 'lucide-react';
 import type { UserRole } from '@/types/database';
 
 interface NavItem {
@@ -25,8 +25,9 @@ const PAP_STAFF_MAIN: NavItem[] = [
   { to: '/pap/receipts', label: 'Receipts', icon: FileText   },
 ];
 const PAP_STAFF_OVERFLOW: NavItem[] = [
-  { to: '/pap/issues',   label: 'Feedback', icon: AlertCircle},
-  { to: '/pap/profile',  label: 'Profile',  icon: User       },
+  { to: '/pap/bulk-receipts', label: 'Bulk Scan', icon: Layers     },
+  { to: '/pap/issues',        label: 'Feedback',  icon: AlertCircle},
+  { to: '/pap/profile',       label: 'Profile',   icon: User       },
 ];
 
 // ── PAP Admin: Queue, Dispatch, Receipts visible; Stats, Staff, Feedback in menu
@@ -36,7 +37,8 @@ const PAP_ADMIN_MAIN: NavItem[] = [
   { to: '/pap/receipts', label: 'Receipts', icon: FileText   },
 ];
 const PAP_ADMIN_OVERFLOW: NavItem[] = [
-  { to: '/admin/sellers',    label: 'Sellers Directory', icon: Store      },
+  { to: '/pap/bulk-receipts', label: 'Bulk Scan',         icon: Layers     },
+  { to: '/admin/sellers',     label: 'Sellers Directory', icon: Store      },
   { to: '/admin/stats',      label: 'Stats',             icon: BarChart3  },
   { to: '/admin/activity',   label: 'Activity Log',      icon: Activity   },
   { to: '/admin/drivers',    label: 'Drivers',           icon: Truck      },

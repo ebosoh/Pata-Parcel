@@ -38,7 +38,7 @@ async function toScan(source: CanvasImageSource, w: number, h: number): Promise<
   return new File([blob], `receipt-scan-${Date.now()}.jpg`, { type: 'image/jpeg' });
 }
 
-async function fileToScan(file: File): Promise<File> {
+export async function fileToScan(file: File): Promise<File> {
   const bitmap = typeof createImageBitmap === 'function'
     ? await createImageBitmap(file).catch(() => null)
     : null;

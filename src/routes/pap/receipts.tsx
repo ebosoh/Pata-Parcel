@@ -3,7 +3,7 @@ import { ReceiptShareButton } from '@/components/shared/ReceiptShareButton';
 import { ReceiptScanner } from '@/components/shared/ReceiptScanner';
 import { ReceiptBulkPrintModal } from '@/components/shared/ReceiptBulkPrintModal';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/hooks/useAuth';
 import { usePapOperations } from '@/hooks/usePapOperations';
@@ -26,7 +26,8 @@ import {
   ArrowUpDown,
   Printer,
   CheckSquare,
-  Square
+  Square,
+  Layers
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
@@ -314,16 +315,24 @@ function PapReceiptsPage() {
               Photographs of courier and SACCO receipts to share directly with buyers as proof of dispatch
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Refresh list"
-            onClick={fetchRecentReceipts}
-            disabled={loadingReceipts}
-            className="h-9 w-9"
-          >
-            <RefreshCw className={`h-4 w-4 ${loadingReceipts ? 'animate-spin text-primary' : ''}`} />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm" className="h-9 text-xs font-semibold gap-1.5 border-primary/40 text-primary">
+              <Link to="/pap/bulk-receipts">
+                <Layers className="h-4 w-4" />
+                Bulk Scan & Send
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Refresh list"
+              onClick={fetchRecentReceipts}
+              disabled={loadingReceipts}
+              className="h-9 w-9"
+            >
+              <RefreshCw className={`h-4 w-4 ${loadingReceipts ? 'animate-spin text-primary' : ''}`} />
+            </Button>
+          </div>
         </div>
 
         {/* Alerts */}
