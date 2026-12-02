@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { supabase } from '@/lib/supabase';
 import { DispatchForm } from '@/components/seller/DispatchForm';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { isOrderLinkCode, orderAvatarPath } from '@/lib/orderAvatar';
 import { paymentCodeRejection } from '@/lib/paymentCode';
 import { trackBuyerOrderSubmit } from '@/lib/analytics';
@@ -18,6 +19,7 @@ import {
   MessageSquareHeart,
   AlertTriangle,
   Heart,
+  ArrowLeft,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/order/$code')({
@@ -325,13 +327,16 @@ function BuyerOrderPage() {
             {/* ── Order form ── */}
             {mode === 'order' && (
               <>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setMode('choose')}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition"
+                  className="gap-1.5 border-border bg-card font-semibold text-foreground shadow-xs hover:bg-muted"
                 >
-                  ← Back
-                </button>
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </Button>
                 <DispatchForm mode="buyer" destinations={destinations} onSubmit={submit} />
               </>
             )}
@@ -339,13 +344,16 @@ function BuyerOrderPage() {
             {/* ── Note form ── */}
             {mode === 'note' && (
               <>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setMode('choose')}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition"
+                  className="gap-1.5 border-border bg-card font-semibold text-foreground shadow-xs hover:bg-muted"
                 >
-                  ← Back
-                </button>
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </Button>
 
                 <div className="rounded-2xl border border-border/90 bg-card p-5 shadow-md space-y-4">
                   <h2 className="text-base font-bold text-foreground flex items-center gap-2">
