@@ -454,9 +454,7 @@ function PapBulkReceiptsPage() {
             ) : (
               <>
                 <Send className="h-4 w-4 mr-2" />
-                {selectedSeller
-                  ? `Send ${scannedItems.length} Receipt${scannedItems.length === 1 ? '' : 's'} to ${getBulkSellerDisplayName(selectedSeller)} on WhatsApp`
-                  : `Select a Seller to Send ${scannedItems.length} Receipt${scannedItems.length === 1 ? '' : 's'}`}
+                Send Receipts
               </>
             )}
           </Button>

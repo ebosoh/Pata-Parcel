@@ -98,13 +98,13 @@ export async function uploadAndSendBulkReceiptsToSeller(params: {
   try {
     const signedUrls = await runWithConcurrency(files, UPLOAD_CONCURRENCY, async (file, index) => {
       const ext = file.name.split('.').pop() || 'jpg';
-      const path = `bulk-receipts/${staffUserId}/${batchId}/${String(index + 1).padStart(3, '0')}.${ext}`;
+      const path = `receipts/bulk-${staffUserId}-${batchId}-${String(index + 1).padStart(3, '0')}.${ext}`;
 
       const { error: uploadErr } = await supabase.storage
         .from(BUCKET)
         .upload(path, file, {
           contentType: file.type || 'image/jpeg',
-          upsert: true,
+          upsert: false,
         });
 
       if (uploadErr) {
