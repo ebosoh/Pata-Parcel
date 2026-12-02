@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { supabase } from '@/lib/supabase';
 import { DispatchForm } from '@/components/seller/DispatchForm';
+import { BuyerReceiptDownloadCard } from '@/components/order/BuyerReceiptDownloadCard';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { isOrderLinkCode, orderAvatarPath } from '@/lib/orderAvatar';
@@ -20,6 +21,9 @@ import {
   AlertTriangle,
   Heart,
   ArrowLeft,
+  FileText,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/order/$code')({
@@ -38,7 +42,7 @@ export const Route = createFileRoute('/order/$code')({
 });
 
 type Seller = { business_name: string | null; owner_name: string; location: string | null };
-type Mode = 'choose' | 'order' | 'note';
+type Mode = 'choose' | 'order' | 'note' | 'receipt';
 type NoteType = 'complaint' | 'thankyou';
 
 function BuyerOrderPage() {
@@ -49,6 +53,7 @@ function BuyerOrderPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [doneRef, setDoneRef] = useState<string | null>(null);
+  const [copiedOrderCode, setCopiedOrderCode] = useState(false);
 
   // Mode: choose | order | note
   const [mode, setMode] = useState<Mode>('choose');
@@ -254,8 +259,26 @@ function BuyerOrderPage() {
             <p className="mt-2 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{sellerName}</span> will verify your payment and dispatch your parcel through Pata Parcel.
             </p>
-            <p className="mt-4 text-xs text-muted-foreground">Your tracking code</p>
+            <p className="mt-4 text-xs text-muted-foreground">Your order code</p>
             <p className="font-mono text-lg font-bold text-primary">{doneRef}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 gap-1.5"
+              onClick={() => {
+                void navigator.clipboard.writeText(doneRef).then(() => {
+                  setCopiedOrderCode(true);
+                  setTimeout(() => setCopiedOrderCode(false), 2500);
+                });
+              }}
+            >
+              {copiedOrderCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedOrderCode ? 'Copied' : 'Copy Order Code'}
+            </Button>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Save this order code! You can return to this link anytime with your phone number and order code to download your receipt.
+            </p>
           </div>
         ) : noteDone ? (
           /* ── Note submitted success ── */
@@ -301,7 +324,7 @@ function BuyerOrderPage() {
 
             {/* ── Mode chooser (always visible unless a mode is active on mobile) ── */}
             {mode === 'choose' && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
                   type="button"
                   onClick={() => setMode('order')}
@@ -314,6 +337,16 @@ function BuyerOrderPage() {
 
                 <button
                   type="button"
+                  onClick={() => setMode('receipt')}
+                  className="flex flex-col items-center gap-2 rounded-2xl border-2 border-emerald-500/30 bg-card p-5 text-center shadow-sm transition hover:border-emerald-600 hover:shadow-md active:scale-95"
+                >
+                  <FileText className="h-9 w-9 text-emerald-600" />
+                  <span className="text-sm font-bold text-foreground">Download Receipt</span>
+                  <span className="text-[11px] text-muted-foreground leading-snug">Get your courier receipt using phone & order code</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setMode('note')}
                   className="flex flex-col items-center gap-2 rounded-2xl border-2 border-secondary/40 bg-card p-5 text-center shadow-sm transition hover:border-secondary hover:shadow-md active:scale-95"
                 >
@@ -322,6 +355,23 @@ function BuyerOrderPage() {
                   <span className="text-[11px] text-muted-foreground leading-snug">Complaint or thank‑you message</span>
                 </button>
               </div>
+            )}
+
+            {/* ── Download Receipt ── */}
+            {mode === 'receipt' && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMode('choose')}
+                  className="gap-1.5 border-border bg-card font-semibold text-foreground shadow-xs hover:bg-muted"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </Button>
+                <BuyerReceiptDownloadCard orderLinkCode={code} sellerName={sellerName} />
+              </>
             )}
 
             {/* ── Order form ── */}

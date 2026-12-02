@@ -1,0 +1,382 @@
+import { useMemo, useState, useEffect } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import {
+  CheckCircle2,
+  Loader2,
+  RefreshCw,
+  ScanLine,
+  Search,
+  ShieldAlert,
+  Upload,
+  XCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { AppShell } from '@/components/layout/AppShell';
+import { ReceiptScanner } from '@/components/shared/ReceiptScanner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/useAuth';
+import { usePapOperations, type ParcelWithSeller } from '@/hooks/usePapOperations';
+import { isStaffAccount } from '@/lib/bulkReceiptSharing';
+import { supabase } from '@/lib/supabase';
+
+export const Route = createFileRoute('/pap/receipt-upload')({
+  head: () => ({
+    meta: [
+      { title: 'Receipt Upload Queue — Pata Parcel Staff' },
+      {
+        name: 'description',
+        content: 'Scan and upload courier receipts for dispatched PSV parcels awaiting proof of dispatch.',
+      },
+    ],
+  }),
+  component: PapReceiptUploadPage,
+});
+
+function PapReceiptUploadPage() {
+  const { user, profile, isAuthenticated, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const isStaff = isStaffAccount(profile?.role);
+
+  const {
+    parcels,
+    receiptsByParcel,
+    loading,
+    uploadReceipt,
+    refetch,
+  } = usePapOperations(isStaff ? user?.id : null);
+
+  const [search, setSearch] = useState('');
+  const [activeParcel, setActiveParcel] = useState<ParcelWithSeller | null>(null);
+  const [scanFile, setScanFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [dismissingId, setDismissingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      navigate({ to: '/login' as any });
+    }
+  }, [authLoading, isAuthenticated, navigate]);
+
+  // Queue: PSV parcels in on_transit or delivered that do not have a receipt yet
+  const pendingQueue = useMemo(() => {
+    return parcels.filter((p) => {
+      if (p.sending_method !== 'psv') return false;
+      if (p.tracking_status !== 'on_transit' && p.tracking_status !== 'delivered') return false;
+      if ((p as { receipt_not_required?: boolean }).receipt_not_required) return false;
+      if (receiptsByParcel[p.id]) return false;
+      return true;
+    });
+  }, [parcels, receiptsByParcel]);
+
+  const filteredQueue = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return pendingQueue;
+    return pendingQueue.filter((p) => {
+      const ref = p.reference_number?.toLowerCase() ?? '';
+      const buyer = p.buyer_name?.toLowerCase() ?? '';
+      const phone = p.buyer_phone?.toLowerCase() ?? '';
+      const dest = p.destination?.toLowerCase() ?? '';
+      const sacco = p.psv_sacco?.toLowerCase() ?? '';
+      const seller =
+        p.seller?.business_name?.toLowerCase() ||
+        p.seller?.owner_name?.toLowerCase() ||
+        '';
+      return (
+        ref.includes(q) ||
+        buyer.includes(q) ||
+        phone.includes(q) ||
+        dest.includes(q) ||
+        sacco.includes(q) ||
+        seller.includes(q)
+      );
+    });
+  }, [pendingQueue, search]);
+
+  const handleOpenScanner = (parcel: ParcelWithSeller) => {
+    setActiveParcel(parcel);
+    setScanFile(null);
+  };
+
+  const handleUpload = async () => {
+    if (!activeParcel || !scanFile) return;
+    setUploading(true);
+    const { error } = await uploadReceipt(activeParcel.id, scanFile);
+    setUploading(false);
+
+    if (error) {
+      toast.error(error.message || 'Could not upload receipt.');
+      return;
+    }
+
+    toast.success(`Receipt uploaded for ${activeParcel.reference_number}`);
+    setActiveParcel(null);
+    setScanFile(null);
+  };
+
+  const handleDismissNoReceipt = async (parcel: ParcelWithSeller) => {
+    setDismissingId(parcel.id);
+    const { error } = await supabase
+      .from('parcels')
+      .update({ receipt_not_required: true } as any)
+      .eq('id', parcel.id);
+    setDismissingId(null);
+
+    if (error) {
+      toast.error('Could not dismiss this parcel from the queue.');
+      return;
+    }
+    toast.success(`${parcel.reference_number} removed from pending queue.`);
+    await refetch();
+  };
+
+  if (authLoading) {
+    return (
+      <AppShell role={profile?.role ?? null}>
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!isStaff) {
+    return (
+      <AppShell role={profile?.role ?? null}>
+        <div className="mx-auto max-w-md py-12">
+          <Card className="p-6 text-center space-y-3 border-destructive/30">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <ShieldAlert className="h-6 w-6" />
+            </div>
+            <h1 className="text-lg font-bold text-foreground">Staff & Admin Only</h1>
+            <p className="text-xs text-muted-foreground">
+              The Receipt Upload queue is restricted to PAP staff and admin accounts.
+            </p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/">Go Home</Link>
+            </Button>
+          </Card>
+        </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell role={profile?.role ?? 'pap_staff'}>
+      <div className="mx-auto max-w-5xl space-y-4">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
+              <ScanLine className="h-5 w-5 text-primary" />
+              Receipt Upload Queue
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Dispatched PSV parcels (In Transit &amp; Delivered) awaiting a scanned SACCO receipt.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant={pendingQueue.length > 0 ? 'destructive' : 'secondary'} className="text-xs font-semibold">
+              {pendingQueue.length} Pending
+            </Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Refresh queue"
+              onClick={() => void refetch()}
+              disabled={loading}
+              className="h-9 w-9"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-primary' : ''}`} />
+            </Button>
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by order code, buyer, phone, seller, destination, or SACCO..."
+            className="pl-9 text-sm"
+          />
+        </div>
+
+        {/* Queue Table */}
+        <Card className="overflow-hidden border border-border/80">
+          {loading ? (
+            <div className="flex items-center justify-center py-12 text-xs text-muted-foreground gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading pending parcels…
+            </div>
+          ) : filteredQueue.length === 0 ? (
+            <div className="py-12 px-4 text-center space-y-2">
+              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
+              <p className="text-sm font-bold text-foreground">
+                {pendingQueue.length === 0
+                  ? 'All dispatched PSV receipts are uploaded!'
+                  : 'No parcels match your search.'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {pendingQueue.length === 0
+                  ? 'New PSV parcels will appear here automatically once dispatched.'
+                  : 'Try clearing the search box.'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Order Code</th>
+                    <th className="px-4 py-3 font-semibold">Buyer</th>
+                    <th className="px-4 py-3 font-semibold">Seller</th>
+                    <th className="px-4 py-3 font-semibold">Destination / SACCO</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredQueue.map((parcel) => {
+                    const sellerLabel =
+                      parcel.seller?.business_name || parcel.seller?.owner_name || 'Seller';
+                    return (
+                      <tr key={parcel.id} className="hover:bg-muted/20">
+                        <td className="px-4 py-3 font-mono font-bold text-primary whitespace-nowrap">
+                          {parcel.reference_number}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-foreground">{parcel.buyer_name}</p>
+                          <p className="text-[11px] text-muted-foreground">{parcel.buyer_phone}</p>
+                        </td>
+                        <td className="px-4 py-3 text-foreground">{sellerLabel}</td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-foreground">{parcel.destination}</p>
+                          {parcel.psv_sacco && (
+                            <p className="text-[11px] text-muted-foreground">{parcel.psv_sacco}</p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <Badge
+                            variant={parcel.tracking_status === 'on_transit' ? 'secondary' : 'outline'}
+                            className="text-[11px]"
+                          >
+                            {parcel.tracking_status === 'on_transit' ? 'In Transit' : 'Delivered'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => handleOpenScanner(parcel)}
+                              className="h-8 text-xs font-semibold gap-1.5"
+                            >
+                              <ScanLine className="h-3.5 w-3.5" />
+                              Scan and upload
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              title="Mark as no receipt needed"
+                              aria-label={`Dismiss ${parcel.reference_number}`}
+                              disabled={dismissingId === parcel.id}
+                              onClick={() => void handleDismissNoReceipt(parcel)}
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            >
+                              {dismissingId === parcel.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <XCircle className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Scan & Upload Modal */}
+      <Dialog
+        open={Boolean(activeParcel)}
+        onOpenChange={(open) => {
+          if (!open && !uploading) {
+            setActiveParcel(null);
+            setScanFile(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <ScanLine className="h-4 w-4 text-primary" />
+              Scan &amp; Upload Receipt
+            </DialogTitle>
+            {activeParcel && (
+              <DialogDescription className="text-xs">
+                Order <span className="font-mono font-bold text-primary">{activeParcel.reference_number}</span>{' '}
+                — {activeParcel.buyer_name} ({activeParcel.destination}
+                {activeParcel.psv_sacco ? `, ${activeParcel.psv_sacco}` : ''})
+              </DialogDescription>
+            )}
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <ReceiptScanner file={scanFile} onChange={(file) => setScanFile(file)} />
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={() => {
+                  setActiveParcel(null);
+                  setScanFile(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!scanFile || uploading}
+                onClick={() => void handleUpload()}
+                className="gap-1.5 font-semibold"
+              >
+                {uploading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Uploading…
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload Receipt
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </AppShell>
+  );
+}

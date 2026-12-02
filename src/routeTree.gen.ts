@@ -26,12 +26,15 @@ import { Route as PapDispatchRouteImport } from './routes/pap/dispatch'
 import { Route as PapIssuesRouteImport } from './routes/pap/issues'
 import { Route as PapProfileRouteImport } from './routes/pap/profile'
 import { Route as PapQueueRouteImport } from './routes/pap/queue'
+import { Route as PapReceiptUploadRouteImport } from './routes/pap/receipt-upload'
 import { Route as PapReceiptsRouteImport } from './routes/pap/receipts'
 import { Route as SellerComplaintsRouteImport } from './routes/seller/complaints'
 import { Route as SellerDispatchRouteImport } from './routes/seller/dispatch'
 import { Route as SellerProfileRouteImport } from './routes/seller/profile'
 import { Route as SellerReceiptsRouteImport } from './routes/seller/receipts'
 import { Route as TrackCodeRouteImport } from './routes/track/$code'
+import { Route as ApiPublicBuyerReceiptDownloadRouteImport } from './routes/api/public/buyer-receipt-download'
+import { Route as ApiPublicBuyerReceiptsRouteImport } from './routes/api/public/buyer-receipts'
 import { Route as ApiPublicOrderAvatarCodeRouteImport } from './routes/api/public/order-avatar/$code'
 
 const IndexRoute = IndexRouteImport.update({
@@ -119,6 +122,11 @@ const PapQueueRoute = PapQueueRouteImport.update({
   path: '/pap/queue',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PapReceiptUploadRoute = PapReceiptUploadRouteImport.update({
+  id: '/pap/receipt-upload',
+  path: '/pap/receipt-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PapReceiptsRoute = PapReceiptsRouteImport.update({
   id: '/pap/receipts',
   path: '/pap/receipts',
@@ -149,6 +157,17 @@ const TrackCodeRoute = TrackCodeRouteImport.update({
   path: '/track/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBuyerReceiptDownloadRoute =
+  ApiPublicBuyerReceiptDownloadRouteImport.update({
+    id: '/api/public/buyer-receipt-download',
+    path: '/api/public/buyer-receipt-download',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicBuyerReceiptsRoute = ApiPublicBuyerReceiptsRouteImport.update({
+  id: '/api/public/buyer-receipts',
+  path: '/api/public/buyer-receipts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOrderAvatarCodeRoute =
   ApiPublicOrderAvatarCodeRouteImport.update({
     id: '/api/public/order-avatar/$code',
@@ -174,12 +193,15 @@ export interface FileRoutesByFullPath {
   '/pap/issues': typeof PapIssuesRoute
   '/pap/profile': typeof PapProfileRoute
   '/pap/queue': typeof PapQueueRoute
+  '/pap/receipt-upload': typeof PapReceiptUploadRoute
   '/pap/receipts': typeof PapReceiptsRoute
   '/seller/complaints': typeof SellerComplaintsRoute
   '/seller/dispatch': typeof SellerDispatchRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/receipts': typeof SellerReceiptsRoute
   '/track/$code': typeof TrackCodeRoute
+  '/api/public/buyer-receipt-download': typeof ApiPublicBuyerReceiptDownloadRoute
+  '/api/public/buyer-receipts': typeof ApiPublicBuyerReceiptsRoute
   '/api/public/order-avatar/$code': typeof ApiPublicOrderAvatarCodeRoute
 }
 export interface FileRoutesByTo {
@@ -200,12 +222,15 @@ export interface FileRoutesByTo {
   '/pap/issues': typeof PapIssuesRoute
   '/pap/profile': typeof PapProfileRoute
   '/pap/queue': typeof PapQueueRoute
+  '/pap/receipt-upload': typeof PapReceiptUploadRoute
   '/pap/receipts': typeof PapReceiptsRoute
   '/seller/complaints': typeof SellerComplaintsRoute
   '/seller/dispatch': typeof SellerDispatchRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/receipts': typeof SellerReceiptsRoute
   '/track/$code': typeof TrackCodeRoute
+  '/api/public/buyer-receipt-download': typeof ApiPublicBuyerReceiptDownloadRoute
+  '/api/public/buyer-receipts': typeof ApiPublicBuyerReceiptsRoute
   '/api/public/order-avatar/$code': typeof ApiPublicOrderAvatarCodeRoute
 }
 export interface FileRoutesById {
@@ -227,12 +252,15 @@ export interface FileRoutesById {
   '/pap/issues': typeof PapIssuesRoute
   '/pap/profile': typeof PapProfileRoute
   '/pap/queue': typeof PapQueueRoute
+  '/pap/receipt-upload': typeof PapReceiptUploadRoute
   '/pap/receipts': typeof PapReceiptsRoute
   '/seller/complaints': typeof SellerComplaintsRoute
   '/seller/dispatch': typeof SellerDispatchRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/receipts': typeof SellerReceiptsRoute
   '/track/$code': typeof TrackCodeRoute
+  '/api/public/buyer-receipt-download': typeof ApiPublicBuyerReceiptDownloadRoute
+  '/api/public/buyer-receipts': typeof ApiPublicBuyerReceiptsRoute
   '/api/public/order-avatar/$code': typeof ApiPublicOrderAvatarCodeRoute
 }
 export interface FileRouteTypes {
@@ -255,12 +283,15 @@ export interface FileRouteTypes {
     | '/pap/issues'
     | '/pap/profile'
     | '/pap/queue'
+    | '/pap/receipt-upload'
     | '/pap/receipts'
     | '/seller/complaints'
     | '/seller/dispatch'
     | '/seller/profile'
     | '/seller/receipts'
     | '/track/$code'
+    | '/api/public/buyer-receipt-download'
+    | '/api/public/buyer-receipts'
     | '/api/public/order-avatar/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -281,12 +312,15 @@ export interface FileRouteTypes {
     | '/pap/issues'
     | '/pap/profile'
     | '/pap/queue'
+    | '/pap/receipt-upload'
     | '/pap/receipts'
     | '/seller/complaints'
     | '/seller/dispatch'
     | '/seller/profile'
     | '/seller/receipts'
     | '/track/$code'
+    | '/api/public/buyer-receipt-download'
+    | '/api/public/buyer-receipts'
     | '/api/public/order-avatar/$code'
   id:
     | '__root__'
@@ -307,12 +341,15 @@ export interface FileRouteTypes {
     | '/pap/issues'
     | '/pap/profile'
     | '/pap/queue'
+    | '/pap/receipt-upload'
     | '/pap/receipts'
     | '/seller/complaints'
     | '/seller/dispatch'
     | '/seller/profile'
     | '/seller/receipts'
     | '/track/$code'
+    | '/api/public/buyer-receipt-download'
+    | '/api/public/buyer-receipts'
     | '/api/public/order-avatar/$code'
   fileRoutesById: FileRoutesById
 }
@@ -334,12 +371,15 @@ export interface RootRouteChildren {
   PapIssuesRoute: typeof PapIssuesRoute
   PapProfileRoute: typeof PapProfileRoute
   PapQueueRoute: typeof PapQueueRoute
+  PapReceiptUploadRoute: typeof PapReceiptUploadRoute
   PapReceiptsRoute: typeof PapReceiptsRoute
   SellerComplaintsRoute: typeof SellerComplaintsRoute
   SellerDispatchRoute: typeof SellerDispatchRoute
   SellerProfileRoute: typeof SellerProfileRoute
   SellerReceiptsRoute: typeof SellerReceiptsRoute
   TrackCodeRoute: typeof TrackCodeRoute
+  ApiPublicBuyerReceiptDownloadRoute: typeof ApiPublicBuyerReceiptDownloadRoute
+  ApiPublicBuyerReceiptsRoute: typeof ApiPublicBuyerReceiptsRoute
   ApiPublicOrderAvatarCodeRoute: typeof ApiPublicOrderAvatarCodeRoute
 }
 
@@ -464,6 +504,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PapQueueRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pap/receipt-upload': {
+      id: '/pap/receipt-upload'
+      path: '/pap/receipt-upload'
+      fullPath: '/pap/receipt-upload'
+      preLoaderRoute: typeof PapReceiptUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pap/receipts': {
       id: '/pap/receipts'
       path: '/pap/receipts'
@@ -506,6 +553,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrackCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/buyer-receipt-download': {
+      id: '/api/public/buyer-receipt-download'
+      path: '/api/public/buyer-receipt-download'
+      fullPath: '/api/public/buyer-receipt-download'
+      preLoaderRoute: typeof ApiPublicBuyerReceiptDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/buyer-receipts': {
+      id: '/api/public/buyer-receipts'
+      path: '/api/public/buyer-receipts'
+      fullPath: '/api/public/buyer-receipts'
+      preLoaderRoute: typeof ApiPublicBuyerReceiptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/order-avatar/$code': {
       id: '/api/public/order-avatar/$code'
       path: '/api/public/order-avatar/$code'
@@ -534,12 +595,15 @@ const rootRouteChildren: RootRouteChildren = {
   PapIssuesRoute: PapIssuesRoute,
   PapProfileRoute: PapProfileRoute,
   PapQueueRoute: PapQueueRoute,
+  PapReceiptUploadRoute: PapReceiptUploadRoute,
   PapReceiptsRoute: PapReceiptsRoute,
   SellerComplaintsRoute: SellerComplaintsRoute,
   SellerDispatchRoute: SellerDispatchRoute,
   SellerProfileRoute: SellerProfileRoute,
   SellerReceiptsRoute: SellerReceiptsRoute,
   TrackCodeRoute: TrackCodeRoute,
+  ApiPublicBuyerReceiptDownloadRoute: ApiPublicBuyerReceiptDownloadRoute,
+  ApiPublicBuyerReceiptsRoute: ApiPublicBuyerReceiptsRoute,
   ApiPublicOrderAvatarCodeRoute: ApiPublicOrderAvatarCodeRoute,
 }
 export const routeTree = rootRouteImport
