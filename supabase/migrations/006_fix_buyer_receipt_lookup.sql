@@ -170,3 +170,9 @@ BEGIN
   RETURN _object_path;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.get_buyer_order_receipts(TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_buyer_order_receipts(TEXT, TEXT, TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.grant_buyer_receipt_download(TEXT, TEXT, TEXT, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.grant_buyer_receipt_download(TEXT, TEXT, TEXT, UUID) TO anon, authenticated;
