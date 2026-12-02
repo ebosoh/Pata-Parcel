@@ -19,6 +19,7 @@ import { Route as AdminDriversRouteImport } from './routes/admin/drivers'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
 import { Route as AdminSellersRouteImport } from './routes/admin/sellers'
 import { Route as AdminStatsRouteImport } from './routes/admin/stats'
+import { Route as ApiShortenRouteImport } from './routes/api/shorten'
 import { Route as OrderCodeRouteImport } from './routes/order/$code'
 import { Route as PapBulkReceiptsRouteImport } from './routes/pap/bulk-receipts'
 import { Route as PapDispatchRouteImport } from './routes/pap/dispatch'
@@ -81,6 +82,11 @@ const AdminSellersRoute = AdminSellersRouteImport.update({
 const AdminStatsRoute = AdminStatsRouteImport.update({
   id: '/admin/stats',
   path: '/admin/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiShortenRoute = ApiShortenRouteImport.update({
+  id: '/api/shorten',
+  path: '/api/shorten',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrderCodeRoute = OrderCodeRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/stats': typeof AdminStatsRoute
+  '/api/shorten': typeof ApiShortenRoute
   '/order/$code': typeof OrderCodeRoute
   '/pap/bulk-receipts': typeof PapBulkReceiptsRoute
   '/pap/dispatch': typeof PapDispatchRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/stats': typeof AdminStatsRoute
+  '/api/shorten': typeof ApiShortenRoute
   '/order/$code': typeof OrderCodeRoute
   '/pap/bulk-receipts': typeof PapBulkReceiptsRoute
   '/pap/dispatch': typeof PapDispatchRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/stats': typeof AdminStatsRoute
+  '/api/shorten': typeof ApiShortenRoute
   '/order/$code': typeof OrderCodeRoute
   '/pap/bulk-receipts': typeof PapBulkReceiptsRoute
   '/pap/dispatch': typeof PapDispatchRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/sellers'
     | '/admin/stats'
+    | '/api/shorten'
     | '/order/$code'
     | '/pap/bulk-receipts'
     | '/pap/dispatch'
@@ -264,6 +274,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/sellers'
     | '/admin/stats'
+    | '/api/shorten'
     | '/order/$code'
     | '/pap/bulk-receipts'
     | '/pap/dispatch'
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/sellers'
     | '/admin/stats'
+    | '/api/shorten'
     | '/order/$code'
     | '/pap/bulk-receipts'
     | '/pap/dispatch'
@@ -315,6 +327,7 @@ export interface RootRouteChildren {
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminSellersRoute: typeof AdminSellersRoute
   AdminStatsRoute: typeof AdminStatsRoute
+  ApiShortenRoute: typeof ApiShortenRoute
   OrderCodeRoute: typeof OrderCodeRoute
   PapBulkReceiptsRoute: typeof PapBulkReceiptsRoute
   PapDispatchRoute: typeof PapDispatchRoute
@@ -400,6 +413,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/stats'
       fullPath: '/admin/stats'
       preLoaderRoute: typeof AdminStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shorten': {
+      id: '/api/shorten'
+      path: '/api/shorten'
+      fullPath: '/api/shorten'
+      preLoaderRoute: typeof ApiShortenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/order/$code': {
@@ -507,6 +527,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminSellersRoute: AdminSellersRoute,
   AdminStatsRoute: AdminStatsRoute,
+  ApiShortenRoute: ApiShortenRoute,
   OrderCodeRoute: OrderCodeRoute,
   PapBulkReceiptsRoute: PapBulkReceiptsRoute,
   PapDispatchRoute: PapDispatchRoute,

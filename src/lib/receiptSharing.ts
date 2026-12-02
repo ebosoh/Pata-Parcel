@@ -20,51 +20,53 @@ export interface ReceiptShareDetails {
 }
 
 /**
- * Shortens a long receipt link via TinyURL (with is.gd fallback)
- * so it remains neat and legible in WhatsApp.
- * Falls back to the original link if shortener is unavailable.
+ * Shortens one or more long receipt signed URLs via our server `/api/shorten`
+ * endpoint (avoiding browser CORS blocks on URL shorteners).
+ * Falls back to the original links if the shortener is unavailable.
  */
-export async function shortenReceiptUrl(longUrl: string): Promise<string> {
-  if (!longUrl || longUrl.length < 50) return longUrl;
+export async function shortenReceiptUrls(longUrls: string[]): Promise<string[]> {
+  if (longUrls.length === 0) return [];
+  if (typeof fetch !== 'function' || typeof window === 'undefined') {
+    return longUrls;
+  }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2200);
+    const timer = setTimeout(() => controller.abort(), Math.min(25000, 4000 + longUrls.length * 250));
 
-    const res = await fetch(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(longUrl)}`, {
+    const res = await fetch('/api/shorten', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urls: longUrls }),
       signal: controller.signal,
     });
     clearTimeout(timer);
 
     if (res.ok) {
-      const short = (await res.text()).trim();
-      if (short.startsWith('http://') || short.startsWith('https://')) {
-        return short;
+      const data = (await res.json()) as { urls?: unknown };
+      if (Array.isArray(data.urls) && data.urls.length === longUrls.length) {
+        return data.urls.map((u, idx) =>
+          typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://'))
+            ? u
+            : longUrls[idx]!,
+        );
       }
     }
   } catch {
-    // Fall back to is.gd if TinyURL fails or times out
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1500);
-
-      const res = await fetch(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(longUrl)}`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-
-      if (res.ok) {
-        const short = (await res.text()).trim();
-        if (short.startsWith('http://') || short.startsWith('https://')) {
-          return short;
-        }
-      }
-    } catch {
-      // Ignore fallback failure
-    }
+    // Fall back to original URLs if /api/shorten is unavailable
   }
 
-  return longUrl;
+  return longUrls;
+}
+
+/**
+ * Shortens a long receipt link so it remains neat and legible in WhatsApp.
+ * Falls back to the original link if shortener is unavailable.
+ */
+export async function shortenReceiptUrl(longUrl: string): Promise<string> {
+  if (!longUrl || longUrl.length < 50) return longUrl;
+  const [short] = await shortenReceiptUrls([longUrl]);
+  return short ?? longUrl;
 }
 
 /** The message body that goes to the buyer together with the receipt copy. */

@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { shortenReceiptUrl, waRecipientFor, waShareUrl } from '@/lib/receiptSharing';
+import { shortenReceiptUrls, waRecipientFor, waShareUrl } from '@/lib/receiptSharing';
 import { isDesktopDevice, triggerWhatsAppUrl } from '@/lib/whatsapp';
 import {
   MAX_BULK_RECEIPTS,
@@ -13,7 +13,6 @@ import type { UserRole } from '@/types/database';
 const BUCKET = 'receipts';
 const LINK_VALID_SECONDS = 60 * 60 * 24 * 7;
 const UPLOAD_CONCURRENCY = 4;
-const SHORTEN_CONCURRENCY = 5;
 
 export interface BulkUploadProgress {
   stage: 'uploading' | 'preparing';
@@ -124,13 +123,9 @@ export async function uploadAndSendBulkReceiptsToSeller(params: {
       return signed.signedUrl;
     });
 
-    let shortenedCount = 0;
-    const shortLinks = await runWithConcurrency(signedUrls, SHORTEN_CONCURRENCY, async (url) => {
-      const short = await shortenReceiptUrl(url);
-      shortenedCount += 1;
-      onProgress?.({ stage: 'preparing', completed: shortenedCount, total: files.length });
-      return short;
-    });
+    onProgress?.({ stage: 'preparing', completed: 0, total: files.length });
+    const shortLinks = await shortenReceiptUrls(signedUrls);
+    onProgress?.({ stage: 'preparing', completed: files.length, total: files.length });
 
     const message = buildBulkSellerWhatsAppMessage({
       sellerName: getBulkSellerDisplayName(seller),
