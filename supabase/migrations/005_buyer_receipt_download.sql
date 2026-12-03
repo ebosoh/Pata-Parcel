@@ -215,7 +215,27 @@ BEGIN
 END;
 $$;
 
--- 5. Storage RLS policy allowing anon download ONLY for active 30-second verified grants
+-- 5. SECURITY DEFINER helper + Storage RLS policy allowing anon download ONLY for active 30-second verified grants
+CREATE OR REPLACE FUNCTION public.has_active_buyer_receipt_grant(_object_name TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT _object_name IS NOT NULL
+    AND _object_name ~ '^receipts/'
+    AND EXISTS (
+      SELECT 1
+      FROM public.buyer_receipt_download_grants g
+      WHERE g.object_name = _object_name
+        AND g.expires_at > NOW()
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.has_active_buyer_receipt_grant(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_active_buyer_receipt_grant(TEXT) TO anon, authenticated;
+
 DROP POLICY IF EXISTS "Verified buyer receipt downloads" ON storage.objects;
 CREATE POLICY "Verified buyer receipt downloads" ON storage.objects
   FOR SELECT
@@ -223,12 +243,7 @@ CREATE POLICY "Verified buyer receipt downloads" ON storage.objects
   USING (
     bucket_id = 'receipts'
     AND (storage.foldername(name))[1] = 'receipts'
-    AND EXISTS (
-      SELECT 1
-      FROM public.buyer_receipt_download_grants g
-      WHERE g.object_name = name
-        AND g.expires_at > NOW()
-    )
+    AND public.has_active_buyer_receipt_grant(name)
   );
 
 REVOKE ALL ON FUNCTION public.get_buyer_order_receipts(TEXT, TEXT, TEXT) FROM PUBLIC;

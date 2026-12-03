@@ -13,7 +13,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { BuyerOrderWithReceipts } from '@/lib/buyerReceipts';
+import {
+  validateBuyerReceiptLookupInput,
+  type BuyerOrderWithReceipts,
+} from '@/lib/buyerReceipts';
+import { supabase } from '@/lib/supabase';
 
 interface BuyerReceiptDownloadCardProps {
   orderLinkCode: string;
@@ -22,6 +26,8 @@ interface BuyerReceiptDownloadCardProps {
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
+  awaiting_verification: 'Awaiting Verification',
+  dispatched_to_pap: 'Dispatched to Hub',
   sorting: 'At Sorting Hub',
   on_transit: 'In Transit',
   delivered: 'Dispatched / Delivered',
@@ -48,41 +54,45 @@ export function BuyerReceiptDownloadCard({
     setErrorMsg(null);
     setOrders(null);
 
-    const trimmedPhone = phone.trim();
-    const trimmedCode = orderCode.trim();
+    const parsed = validateBuyerReceiptLookupInput({
+      code: orderLinkCode,
+      phone,
+      orderCode,
+    });
 
-    if (!trimmedPhone || !trimmedCode) {
-      setErrorMsg('Please enter both your phone number and your order code.');
+    if (!parsed.ok) {
+      setErrorMsg(parsed.error);
       return;
     }
 
     setSearching(true);
     try {
-      const res = await fetch('/api/public/buyer-receipts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: orderLinkCode,
-          phone: trimmedPhone,
-          orderCode: trimmedCode,
-        }),
+      const { data, error } = await supabase.rpc('get_buyer_order_receipts' as any, {
+        _order_link_code: parsed.code,
+        _phone: parsed.phone,
+        _tracking_code: parsed.orderCode,
       });
 
-      const data = (await res.json().catch(() => null)) as {
+      if (error || !data || typeof data !== 'object') {
+        setErrorMsg('Could not verify your order right now. Please try again.');
+        return;
+      }
+
+      const payload = data as {
         ok?: boolean;
         error?: string;
         orders?: BuyerOrderWithReceipts[];
-      } | null;
+      };
 
-      if (!res.ok || !data?.ok) {
+      if (!payload.ok) {
         setErrorMsg(
-          data?.error || 'No matching order found for that phone number and order code.',
+          payload.error || 'No matching order found for that phone number and order code.',
         );
         return;
       }
 
-      setVerifiedCreds({ phone: trimmedPhone, orderCode: trimmedCode });
-      setOrders(data.orders ?? []);
+      setVerifiedCreds({ phone: parsed.phone, orderCode: parsed.orderCode });
+      setOrders(payload.orders ?? []);
     } catch {
       setErrorMsg('Network error while checking your receipts. Please try again.');
     } finally {
@@ -96,33 +106,40 @@ export function BuyerReceiptDownloadCard({
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/public/buyer-receipt-download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: orderLinkCode,
-          phone: verifiedCreds.phone,
-          orderCode: verifiedCreds.orderCode,
-          receiptId,
-        }),
-      });
+      const { data: objectPath, error: grantErr } = await supabase.rpc(
+        'grant_buyer_receipt_download' as any,
+        {
+          _order_link_code: orderLinkCode,
+          _phone: verifiedCreds.phone,
+          _tracking_code: verifiedCreds.orderCode,
+          _receipt_id: receiptId,
+        },
+      );
 
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setErrorMsg(err?.error || 'Could not download this receipt. Please try again.');
+      if (grantErr || !objectPath || typeof objectPath !== 'string') {
+        setErrorMsg('Receipt not found for this phone number and order code.');
         return;
       }
 
-      const blob = await res.blob();
+      const { data: blob, error: dlErr } = await supabase.storage
+        .from('receipts')
+        .download(objectPath);
+
+      if (dlErr || !blob) {
+        setErrorMsg('Could not download this receipt right now. Please try again.');
+        return;
+      }
+
       const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+      const safeCode = referenceNumber.replace(/[^a-zA-Z0-9_-]/g, '');
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `receipt-${referenceNumber}.${ext}`;
+      a.download = `receipt-${safeCode || 'order'}.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch {
       setErrorMsg('Could not download this receipt. Please try again.');
     } finally {

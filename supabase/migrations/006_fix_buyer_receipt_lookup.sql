@@ -176,3 +176,35 @@ GRANT EXECUTE ON FUNCTION public.get_buyer_order_receipts(TEXT, TEXT, TEXT) TO a
 
 REVOKE ALL ON FUNCTION public.grant_buyer_receipt_download(TEXT, TEXT, TEXT, UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.grant_buyer_receipt_download(TEXT, TEXT, TEXT, UUID) TO anon, authenticated;
+
+-- SECURITY DEFINER helper so Storage RLS (which runs as anon) can verify
+-- an active 30-second grant without giving anon direct table read access.
+CREATE OR REPLACE FUNCTION public.has_active_buyer_receipt_grant(_object_name TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT _object_name IS NOT NULL
+    AND _object_name ~ '^receipts/'
+    AND EXISTS (
+      SELECT 1
+      FROM public.buyer_receipt_download_grants g
+      WHERE g.object_name = _object_name
+        AND g.expires_at > NOW()
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.has_active_buyer_receipt_grant(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_active_buyer_receipt_grant(TEXT) TO anon, authenticated;
+
+DROP POLICY IF EXISTS "Verified buyer receipt downloads" ON storage.objects;
+CREATE POLICY "Verified buyer receipt downloads" ON storage.objects
+  FOR SELECT
+  TO anon, authenticated
+  USING (
+    bucket_id = 'receipts'
+    AND (storage.foldername(name))[1] = 'receipts'
+    AND public.has_active_buyer_receipt_grant(name)
+  );
