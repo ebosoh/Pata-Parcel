@@ -168,3 +168,37 @@
     padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
   }
 }
+
+/* Eye-catching Dropdown Banner for Buyer Order */
+@keyframes dropDownBanner {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-banner-drop {
+  animation: dropDownBanner 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bannerPulseGlow {
+  0%, 100% {
+    box-shadow: 0 10px 25px -5px rgba(255, 223, 106, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  }
+  50% {
+    box-shadow: 0 18px 36px -4px rgba(255, 223, 106, 0.8), 0 10px 14px -5px rgba(0, 0, 0, 0.15);
+  }
+}
+
+.banner-glow {
+  animation: bannerPulseGlow 3s ease-in-out infinite;
+}
+

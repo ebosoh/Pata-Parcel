@@ -54,6 +54,7 @@ function BuyerOrderPage() {
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [doneRef, setDoneRef] = useState<string | null>(null);
   const [copiedOrderCode, setCopiedOrderCode] = useState(false);
+  const [copiedPageLink, setCopiedPageLink] = useState(false);
 
   // Mode: choose | order | note
   const [mode, setMode] = useState<Mode>('choose');
@@ -168,6 +169,9 @@ function BuyerOrderPage() {
     if (rejection) return { data: null, error: new Error(rejection) };
     if (!error && typeof data === 'string') {
       setDoneRef(data);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       trackBuyerOrderSubmit({
         destination: input.destination,
         sending_method: input.sending_method,
@@ -253,33 +257,77 @@ function BuyerOrderPage() {
           </div>
         ) : doneRef ? (
           /* ── Order submitted success ── */
-          <div className="rounded-2xl border border-primary/30 bg-card p-6 text-center shadow-md">
-            <CheckCircle2 className="mx-auto mb-3 h-14 w-14 text-primary" />
-            <h1 className="text-xl font-extrabold text-foreground">Order details sent!</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">{sellerName}</span> will verify your payment and dispatch your parcel through Pata Parcel.
-            </p>
-            <p className="mt-4 text-xs text-muted-foreground">Your order code</p>
-            <p className="font-mono text-lg font-bold text-primary">{doneRef}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-2 gap-1.5"
-              onClick={() => {
-                void navigator.clipboard.writeText(doneRef).then(() => {
-                  setCopiedOrderCode(true);
-                  setTimeout(() => setCopiedOrderCode(false), 2500);
-                });
-              }}
+          <>
+            {/* ── Eye-catching Dropdown Banner ── */}
+            <div
+              role="alert"
+              aria-live="polite"
+              className="animate-banner-drop banner-glow rounded-2xl border-2 border-[#E5C34A] p-5 text-center text-slate-950 transition-all shadow-xl"
+              style={{ backgroundColor: '#FFDF6A' }}
             >
-              {copiedOrderCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedOrderCode ? 'Copied' : 'Copy Order Code'}
-            </Button>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Save this order code! You can return to this link anytime with your phone number and order code to download your receipt.
-            </p>
-          </div>
+              <div className="flex items-center justify-center gap-1.5 mb-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-[#FFDF6A] shadow-xs">
+                  <FileText className="h-4 w-4 stroke-[2.5]" />
+                </span>
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-900 bg-black/10 px-3 py-0.5 rounded-full">
+                  Receipt Notice
+                </span>
+              </div>
+              <p className="text-base sm:text-lg font-black leading-snug tracking-tight text-slate-950">
+                Please download your <span className="underline decoration-slate-950 decoration-2 underline-offset-2">RECEIPT</span> on the same link tomorrow
+              </p>
+              <p className="mt-3 text-sm font-extrabold tracking-wide text-slate-900">
+                Thankyou
+              </p>
+
+              <div className="mt-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      void navigator.clipboard.writeText(window.location.href).then(() => {
+                        setCopiedPageLink(true);
+                        setTimeout(() => setCopiedPageLink(false), 2500);
+                      });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-950 hover:bg-slate-900 text-[#FFDF6A] font-bold text-xs px-3.5 py-1.5 shadow-sm transition active:scale-95 cursor-pointer"
+                  title="Copy this order link to return tomorrow"
+                >
+                  {copiedPageLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedPageLink ? 'Link Copied!' : 'Copy Link for Tomorrow'}
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-primary/30 bg-card p-6 text-center shadow-md">
+              <CheckCircle2 className="mx-auto mb-3 h-14 w-14 text-primary" />
+              <h1 className="text-xl font-extrabold text-foreground">Order details sent!</h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{sellerName}</span> will verify your payment and dispatch your parcel through Pata Parcel.
+              </p>
+              <p className="mt-4 text-xs text-muted-foreground">Your order code</p>
+              <p className="font-mono text-lg font-bold text-primary">{doneRef}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2 gap-1.5"
+                onClick={() => {
+                  void navigator.clipboard.writeText(doneRef).then(() => {
+                    setCopiedOrderCode(true);
+                    setTimeout(() => setCopiedOrderCode(false), 2500);
+                  });
+                }}
+              >
+                {copiedOrderCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedOrderCode ? 'Copied' : 'Copy Order Code'}
+              </Button>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Save this order code! You can return to this link anytime with your phone number and order code to download your receipt.
+              </p>
+            </div>
+          </>
         ) : noteDone ? (
           /* ── Note submitted success ── */
           <div className="rounded-2xl border border-primary/30 bg-card p-6 text-center shadow-md">
