@@ -69,19 +69,34 @@ export function usePapOperations(staffUserId?: string | null) {
     setReceiptsByParcel(map);
   }, []);
 
-  // Fetch all parcels with seller details
+  // Fetch all parcels with seller details and their linked receipts
   const fetchParcels = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     try {
-      // Fetch parcels
+      // Fetch parcels with linked parcel_receipts so receipt presence is never missed by row caps
       const { data: parcelsData, error: pErr } = await supabase
         .from('parcels')
-        .select('*')
+        .select('*, parcel_receipts(*)')
         .order('created_at', { ascending: false });
 
       if (pErr) throw pErr;
+
+      // Sync receiptsByParcel map directly from embedded receipts
+      const embeddedReceiptMap: Record<string, ParcelReceipt> = {};
+      (parcelsData || []).forEach((p: any) => {
+        const list = Array.isArray(p.parcel_receipts) ? (p.parcel_receipts as ParcelReceipt[]) : [];
+        if (list.length > 0) {
+          const sorted = [...list].sort(
+            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+          );
+          if (sorted[0]) embeddedReceiptMap[p.id] = sorted[0];
+        }
+      });
+      if (Object.keys(embeddedReceiptMap).length > 0) {
+        setReceiptsByParcel(prev => ({ ...prev, ...embeddedReceiptMap }));
+      }
 
       // Fetch profiles to map sellers
       const sellerIds = Array.from(new Set((parcelsData || []).map(p => p.seller_id)));
@@ -131,6 +146,7 @@ export function usePapOperations(staffUserId?: string | null) {
         { event: '*', schema: 'public', table: 'parcel_receipts' },
         () => {
           fetchReceipts();
+          fetchParcels();
         }
       )
       .subscribe();
@@ -138,7 +154,7 @@ export function usePapOperations(staffUserId?: string | null) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchDestinations, fetchParcels, fetchReceipts]);
+  }, [staffUserId, fetchDestinations, fetchParcels, fetchReceipts]);
 
   // Batch or single receive parcels into "sorting"
   const receiveParcels = useCallback(async (parcelIds: string[]) => {
@@ -367,6 +383,14 @@ export function usePapOperations(staffUserId?: string | null) {
 
       if (insertErr) throw insertErr;
 
+      // Optimistically record receipt so queues update immediately
+      if (receiptRecord) {
+        setReceiptsByParcel(prev => ({
+          ...prev,
+          [parcelId]: receiptRecord as ParcelReceipt,
+        }));
+      }
+
       // When a receipt is uploaded and shared for a SACCO parcel, mark parcel as delivered
       try {
         await supabase
@@ -387,13 +411,12 @@ export function usePapOperations(staffUserId?: string | null) {
         console.warn('Could not mark parcel delivered upon receipt upload:', markErr);
       }
 
-      await fetchReceipts();
-      await fetchParcels();
+      await Promise.all([fetchReceipts(), fetchParcels()]);
       return { data: receiptRecord as ParcelReceipt, error: null };
     } catch (err: any) {
       return { data: null, error: err };
     }
-  }, [staffUserId, fetchReceipts]);
+  }, [staffUserId, fetchReceipts, fetchParcels]);
 
   // Create a new parcel directly from staff account
   const createParcel = useCallback(async (input: CreateParcelInput) => {
@@ -462,6 +485,10 @@ export function usePapOperations(staffUserId?: string | null) {
     }
   }, [staffUserId, fetchParcels]);
 
+  const refetchAll = useCallback(async () => {
+    await Promise.all([fetchParcels(), fetchReceipts()]);
+  }, [fetchParcels, fetchReceipts]);
+
   return {
     parcels,
     destinations,
@@ -475,6 +502,6 @@ export function usePapOperations(staffUserId?: string | null) {
     batchReversePickup,
     uploadReceipt,
     createParcel,
-    refetch: fetchParcels,
+    refetch: refetchAll,
   };
 }

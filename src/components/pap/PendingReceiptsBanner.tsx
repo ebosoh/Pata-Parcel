@@ -9,19 +9,18 @@ export function PendingReceiptsBanner() {
   const [count, setCount] = useState(0);
 
   const load = useCallback(async () => {
-    const [{ data: parcels }, { data: receipts }] = await Promise.all([
-      supabase
-        .from('parcels')
-        .select('*')
-        .in('tracking_status', ['on_transit', 'delivered'])
-        .eq('sending_method', 'psv'),
-      supabase.from('parcel_receipts').select('parcel_id'),
-    ]);
-    const shared = new Set((receipts || []).map((r) => r.parcel_id));
+    const { data: parcels } = await supabase
+      .from('parcels')
+      .select('*, parcel_receipts(id)')
+      .in('tracking_status', ['on_transit', 'delivered'])
+      .eq('sending_method', 'psv');
+
     setCount(
-      (parcels || []).filter(
-        (p) => !(p as { receipt_not_required?: boolean }).receipt_not_required && !shared.has(p.id),
-      ).length,
+      (parcels || []).filter((p: any) => {
+        if (p.receipt_not_required) return false;
+        const receipts = Array.isArray(p.parcel_receipts) ? p.parcel_receipts : [];
+        return receipts.length === 0;
+      }).length,
     );
   }, []);
 

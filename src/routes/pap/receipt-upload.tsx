@@ -64,6 +64,7 @@ function PapReceiptUploadPage() {
   const [uploading, setUploading] = useState(false);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
   const [revertingId, setRevertingId] = useState<string | null>(null);
+  const [completedIds, setCompletedIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -74,13 +75,16 @@ function PapReceiptUploadPage() {
   // Queue: PSV parcels in on_transit or delivered that do not have a receipt yet
   const pendingQueue = useMemo(() => {
     return parcels.filter((p) => {
+      if (completedIds.has(p.id)) return false;
       if (p.sending_method !== 'psv') return false;
       if (p.tracking_status !== 'on_transit' && p.tracking_status !== 'delivered') return false;
       if ((p as { receipt_not_required?: boolean }).receipt_not_required) return false;
+      const embeddedReceipts = (p as { parcel_receipts?: unknown[] }).parcel_receipts;
+      if (Array.isArray(embeddedReceipts) && embeddedReceipts.length > 0) return false;
       if (receiptsByParcel[p.id]) return false;
       return true;
     });
-  }, [parcels, receiptsByParcel]);
+  }, [parcels, receiptsByParcel, completedIds]);
 
   const filteredQueue = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -123,6 +127,11 @@ function PapReceiptUploadPage() {
     }
 
     toast.success(`Receipt uploaded for ${activeParcel.reference_number}`);
+    setCompletedIds((prev) => {
+      const next = new Set(prev);
+      next.add(activeParcel.id);
+      return next;
+    });
     setActiveParcel(null);
     setScanFile(null);
   };
