@@ -17,39 +17,41 @@ test('normalizeKePhoneLast9 normalizes Kenyan phone formats', () => {
   assert.equal(normalizeKePhoneLast9(null), null);
 });
 
-test('validateBuyerReceiptLookupInput enforces seller code, phone, and order code', () => {
-  const ok = validateBuyerReceiptLookupInput({
+test('validateBuyerReceiptLookupInput enforces seller code and phone, while order code is optional', () => {
+  const withOrderCode = validateBuyerReceiptLookupInput({
     code: 'a1b2c3d4e5',
     phone: '0712 345 678',
     orderCode: 'Seller-012345',
   });
-  assert.deepEqual(ok, {
+  assert.deepEqual(withOrderCode, {
     ok: true,
     code: 'a1b2c3d4e5',
     phone: '712345678',
     orderCode: 'Seller-012345',
   });
 
+  const phoneOnly = validateBuyerReceiptLookupInput({
+    code: 'a1b2c3d4e5',
+    phone: '0712345678',
+  });
+  assert.deepEqual(phoneOnly, {
+    ok: true,
+    code: 'a1b2c3d4e5',
+    phone: '712345678',
+    orderCode: '',
+  });
+
   const badCode = validateBuyerReceiptLookupInput({
     code: 'not-valid',
     phone: '0712345678',
-    orderCode: 'Seller-012345',
   });
   assert.equal(badCode.ok, false);
 
   const badPhone = validateBuyerReceiptLookupInput({
     code: 'a1b2c3d4e5',
     phone: '123',
-    orderCode: 'Seller-012345',
   });
   assert.equal(badPhone.ok, false);
-
-  const badOrder = validateBuyerReceiptLookupInput({
-    code: 'a1b2c3d4e5',
-    phone: '0712345678',
-    orderCode: ' ',
-  });
-  assert.equal(badOrder.ok, false);
 });
 
 test('isValidReceiptId validates UUID format', () => {

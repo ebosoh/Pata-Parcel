@@ -43,7 +43,7 @@ export const Route = createFileRoute('/api/public/buyer-receipt-download')({
         );
 
         if (grantErr || !objectPath || typeof objectPath !== 'string') {
-          return deny(404, 'Receipt not found for this phone number and order code.');
+          return deny(404, 'Receipt not found for this phone number.');
         }
 
         const { data: file, error: dlErr } = await supabase.storage

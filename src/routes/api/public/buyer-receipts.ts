@@ -57,7 +57,7 @@ export const Route = createFileRoute('/api/public/buyer-receipts')({
             return Response.json(
               {
                 ok: false,
-                error: payload.error || 'No matching order found for that phone number and order code.',
+                error: payload.error || 'No matching orders found for that phone number.',
               },
               { status: 404, headers: { 'Cache-Control': 'no-store' } },
             );

@@ -45,10 +45,8 @@ export function validateBuyerReceiptLookupInput(input: {
   if (!phone9) {
     return { ok: false, error: 'Enter a valid Kenyan phone number (e.g. 0712345678).' };
   }
-  const orderCode = typeof input.orderCode === 'string' ? input.orderCode.trim() : '';
-  if (!orderCode || orderCode.length < 4 || orderCode.length > 64) {
-    return { ok: false, error: 'Enter the order code from your order confirmation.' };
-  }
+  const orderCode =
+    typeof input.orderCode === 'string' ? input.orderCode.trim().slice(0, 64) : '';
   return {
     ok: true,
     code: input.code,

@@ -324,7 +324,7 @@ function BuyerOrderPage() {
                 {copiedOrderCode ? 'Copied' : 'Copy Order Code'}
               </Button>
               <p className="mt-3 text-xs text-muted-foreground">
-                Save this order code! You can return to this link anytime with your phone number and order code to download your receipt.
+                Save this order code! You can return to this link anytime with your phone number to download your receipt.
               </p>
             </div>
           </>
@@ -390,7 +390,7 @@ function BuyerOrderPage() {
                 >
                   <FileText className="h-9 w-9 text-emerald-600" />
                   <span className="text-sm font-bold text-foreground">Download Receipt</span>
-                  <span className="text-[11px] text-muted-foreground leading-snug">Get your courier receipt using phone & order code</span>
+                  <span className="text-[11px] text-muted-foreground leading-snug">Get your courier receipt using your phone number</span>
                 </button>
 
                 <button

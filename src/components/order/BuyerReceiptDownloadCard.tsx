@@ -39,14 +39,12 @@ export function BuyerReceiptDownloadCard({
   sellerName,
 }: BuyerReceiptDownloadCardProps) {
   const [phone, setPhone] = useState('');
-  const [orderCode, setOrderCode] = useState('');
   const [searching, setSearching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [orders, setOrders] = useState<BuyerOrderWithReceipts[] | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [verifiedCreds, setVerifiedCreds] = useState<{
     phone: string;
-    orderCode: string;
   } | null>(null);
 
   const handleLookup = async (e: React.FormEvent) => {
@@ -57,7 +55,6 @@ export function BuyerReceiptDownloadCard({
     const parsed = validateBuyerReceiptLookupInput({
       code: orderLinkCode,
       phone,
-      orderCode,
     });
 
     if (!parsed.ok) {
@@ -70,7 +67,7 @@ export function BuyerReceiptDownloadCard({
       const { data, error } = await supabase.rpc('get_buyer_order_receipts' as any, {
         _order_link_code: parsed.code,
         _phone: parsed.phone,
-        _tracking_code: parsed.orderCode,
+        _tracking_code: '',
       });
 
       if (error || !data || typeof data !== 'object') {
@@ -86,12 +83,12 @@ export function BuyerReceiptDownloadCard({
 
       if (!payload.ok) {
         setErrorMsg(
-          payload.error || 'No matching order found for that phone number and order code.',
+          payload.error || 'No matching orders found for that phone number.',
         );
         return;
       }
 
-      setVerifiedCreds({ phone: parsed.phone, orderCode: parsed.orderCode });
+      setVerifiedCreds({ phone: parsed.phone });
       setOrders(payload.orders ?? []);
     } catch {
       setErrorMsg('Network error while checking your receipts. Please try again.');
@@ -111,13 +108,13 @@ export function BuyerReceiptDownloadCard({
         {
           _order_link_code: orderLinkCode,
           _phone: verifiedCreds.phone,
-          _tracking_code: verifiedCreds.orderCode,
+          _tracking_code: '',
           _receipt_id: receiptId,
         },
       );
 
       if (grantErr || !objectPath || typeof objectPath !== 'string') {
-        setErrorMsg('Receipt not found for this phone number and order code.');
+        setErrorMsg('Receipt not found for this phone number.');
         return;
       }
 
@@ -155,7 +152,7 @@ export function BuyerReceiptDownloadCard({
           Download Your Receipt
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Enter the phone number and order code from your order with {sellerName} to view and download your receipt(s).
+          Enter the phone number used on your order with {sellerName} to view and download your receipt(s).
         </p>
       </div>
 
@@ -172,20 +169,6 @@ export function BuyerReceiptDownloadCard({
             onChange={(e) => setPhone(e.target.value)}
             disabled={searching}
             autoComplete="tel"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="receipt-order-code" className="text-xs font-semibold">
-            Order Code
-          </Label>
-          <Input
-            id="receipt-order-code"
-            type="text"
-            placeholder="e.g. SellerName-012345"
-            value={orderCode}
-            onChange={(e) => setOrderCode(e.target.value)}
-            disabled={searching}
           />
         </div>
 
