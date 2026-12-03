@@ -169,24 +169,38 @@
   }
 }
 
-/* Eye-catching Dropdown Banner for Buyer Order */
-@keyframes dropDownBanner {
+/* Eye-catching Roll-Down Banner for Buyer Order */
+@keyframes bannerRollDown {
   0% {
     opacity: 0;
-    transform: translateY(-28px) scale(0.95);
+    transform: perspective(900px) rotateX(-90deg) translateY(-30px) scale(0.96);
+    transform-origin: top center;
   }
-  60% {
+  45% {
     opacity: 1;
-    transform: translateY(4px) scale(1.01);
+    transform: perspective(900px) rotateX(18deg) translateY(6px) scale(1.02);
+    transform-origin: top center;
+  }
+  68% {
+    transform: perspective(900px) rotateX(-8deg) translateY(-2px) scale(1);
+    transform-origin: top center;
+  }
+  85% {
+    transform: perspective(900px) rotateX(3deg) translateY(1px);
+    transform-origin: top center;
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+    transform-origin: top center;
   }
 }
 
+.animate-banner-roll-down,
 .animate-banner-drop {
-  animation: dropDownBanner 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: bannerRollDown 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  transform-style: preserve-3d;
 }
 
 @keyframes bannerPulseGlow {
@@ -200,5 +214,19 @@
 
 .banner-glow {
   animation: bannerPulseGlow 3s ease-in-out infinite;
+}
+
+@keyframes bannerShine {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  35%, 100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+.animate-banner-shine {
+  animation: bannerShine 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: 0.9s;
 }
 

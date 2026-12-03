@@ -258,14 +258,19 @@ function BuyerOrderPage() {
         ) : doneRef ? (
           /* ── Order submitted success ── */
           <>
-            {/* ── Eye-catching Dropdown Banner ── */}
+            {/* ── Eye-catching Roll-Down Banner ── */}
             <div
               role="alert"
               aria-live="polite"
-              className="animate-banner-drop banner-glow rounded-2xl border-2 border-[#E5C34A] p-5 text-center text-slate-950 transition-all shadow-xl"
+              className="relative overflow-hidden animate-banner-roll-down banner-glow rounded-2xl border-2 border-[#E5C34A] p-5 text-center text-slate-950 transition-all shadow-xl"
               style={{ backgroundColor: '#FFDF6A' }}
             >
-              <div className="flex items-center justify-center gap-1.5 mb-2.5">
+              {/* Shimmer light sweep to attract attention */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -top-6 -bottom-6 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-banner-shine"
+              />
+              <div className="relative z-10 flex items-center justify-center gap-1.5 mb-2.5">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-[#FFDF6A] shadow-xs">
                   <FileText className="h-4 w-4 stroke-[2.5]" />
                 </span>
@@ -273,14 +278,14 @@ function BuyerOrderPage() {
                   Receipt Notice
                 </span>
               </div>
-              <p className="text-base sm:text-lg font-black leading-snug tracking-tight text-slate-950">
+              <p className="relative z-10 text-base sm:text-lg font-black leading-snug tracking-tight text-slate-950">
                 Please download your <span className="underline decoration-slate-950 decoration-2 underline-offset-2">RECEIPT</span> on the same link tomorrow
               </p>
-              <p className="mt-3 text-sm font-extrabold tracking-wide text-slate-900">
+              <p className="relative z-10 mt-3 text-sm font-extrabold tracking-wide text-slate-900">
                 Thankyou
               </p>
 
-              <div className="mt-3 flex justify-center">
+              <div className="relative z-10 mt-3 flex justify-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -323,9 +328,6 @@ function BuyerOrderPage() {
                 {copiedOrderCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedOrderCode ? 'Copied' : 'Copy Order Code'}
               </Button>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Save this order code! You can return to this link anytime with your phone number to download your receipt.
-              </p>
             </div>
           </>
         ) : noteDone ? (
