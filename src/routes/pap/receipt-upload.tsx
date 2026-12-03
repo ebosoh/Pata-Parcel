@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Loader2,
   RefreshCw,
+  RotateCcw,
   ScanLine,
   Search,
   ShieldAlert,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
+import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
 import { ReceiptScanner } from '@/components/shared/ReceiptScanner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +30,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePapOperations, type ParcelWithSeller } from '@/hooks/usePapOperations';
 import { isStaffAccount } from '@/lib/bulkReceiptSharing';
 import { supabase } from '@/lib/supabase';
+import type { TrackingStatus } from '@/types/database';
 
 export const Route = createFileRoute('/pap/receipt-upload')({
   head: () => ({
@@ -43,7 +46,7 @@ export const Route = createFileRoute('/pap/receipt-upload')({
 });
 
 function PapReceiptUploadPage() {
-  const { user, profile, isAuthenticated, loading: authLoading } = useAuth();
+  const { user, profile, isAdmin, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const isStaff = isStaffAccount(profile?.role);
 
@@ -60,6 +63,7 @@ function PapReceiptUploadPage() {
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -136,6 +140,40 @@ function PapReceiptUploadPage() {
       return;
     }
     toast.success(`${parcel.reference_number} removed from pending queue.`);
+    await refetch();
+  };
+
+  const handleRevertToPreviousStage = async (parcel: ParcelWithSeller) => {
+    if (!isAdmin || !user?.id) return;
+    const prevStatus: TrackingStatus =
+      parcel.tracking_status === 'delivered' ? 'on_transit' : 'sorting';
+    const prevLabel = prevStatus === 'on_transit' ? 'In Transit' : 'At Sorting Hub';
+
+    setRevertingId(parcel.id);
+    const { error } = await supabase
+      .from('parcels')
+      .update({
+        tracking_status: prevStatus,
+        updated_at: new Date().toISOString(),
+      } as any)
+      .eq('id', parcel.id);
+
+    if (!error) {
+      await supabase.from('parcel_tracking').insert({
+        parcel_id: parcel.id,
+        status: prevStatus,
+        updated_by: user.id,
+        notes: `Stage reverted to ${prevLabel} by admin from Receipt Upload Queue`,
+      } as any);
+    }
+    setRevertingId(null);
+
+    if (error) {
+      toast.error(error.message || 'Could not revert parcel stage.');
+      return;
+    }
+
+    toast.success(`${parcel.reference_number} reverted back to ${prevLabel}.`);
     await refetch();
   };
 
@@ -285,6 +323,37 @@ function PapReceiptUploadPage() {
                               <ScanLine className="h-3.5 w-3.5" />
                               Scan and upload
                             </Button>
+                            {isAdmin && (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={revertingId === parcel.id}
+                                  title={
+                                    parcel.tracking_status === 'delivered'
+                                      ? 'Revert back to In Transit'
+                                      : 'Revert back to At Sorting Hub'
+                                  }
+                                  onClick={() => void handleRevertToPreviousStage(parcel)}
+                                  className="h-8 text-xs font-semibold gap-1"
+                                >
+                                  {revertingId === parcel.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                  )}
+                                  {parcel.tracking_status === 'delivered'
+                                    ? 'Back to Transit'
+                                    : 'Back to Sorting'}
+                                </Button>
+                                <AdminParcelControls
+                                  parcel={parcel}
+                                  onChanged={() => void refetch()}
+                                  compact
+                                />
+                              </>
+                            )}
                             <Button
                               type="button"
                               size="icon"
