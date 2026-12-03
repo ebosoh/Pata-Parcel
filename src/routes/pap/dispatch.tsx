@@ -51,7 +51,8 @@ import {
   Printer,
   RotateCcw,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Calendar,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/constants';
 
@@ -84,6 +85,18 @@ function getStayInfo(createdAt: string) {
   const stayLabel = days > 0 ? `${days}d ${hours}h` : `${hours}h`;
   const totalDue = days >= 3 ? 100 : 50;
   return { stayLabel, totalDue, days };
+}
+
+function matchesDate(dateStr: string, filterDate: string): boolean {
+  if (!filterDate) return true;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return false;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const localDate = `${y}-${m}-${day}`;
+  const isoDate = d.toISOString().split('T')[0];
+  return localDate === filterDate || isoDate === filterDate;
 }
 
 export function PapDispatchPage() {
@@ -122,6 +135,7 @@ export function PapDispatchPage() {
   }, [isAssistant, tabParam]);
   const [searchQuery, setSearchQuery] = useState('');
   const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
+  const [dateFilter, setDateFilter] = useState('');
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => {
     if (typeof window !== 'undefined') {
       return (localStorage.getItem('pap_dispatch_view_mode') as 'card' | 'table') || 'card';
@@ -266,6 +280,9 @@ export function PapDispatchPage() {
           : filteredInternalParcels;
 
     let result = list;
+    if (dateFilter) {
+      result = result.filter(p => matchesDate(p.created_at, dateFilter));
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter(p => {
@@ -283,7 +300,7 @@ export function PapDispatchPage() {
       const timeB = new Date(b.created_at).getTime();
       return dateSort === 'newest' ? timeB - timeA : timeA - timeB;
     });
-  }, [isAssistant, activeTab, sortingParcels, transitParcels, filteredInternalParcels, searchQuery, dateSort]);
+  }, [isAssistant, activeTab, sortingParcels, transitParcels, filteredInternalParcels, searchQuery, dateSort, dateFilter]);
 
   const internalPagination = usePagination(displayList);
 
@@ -625,35 +642,60 @@ export function PapDispatchPage() {
           </div>
         </div>
 
-        {/* Date Sort Controls */}
+        {/* Date Sort & Filter Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-card p-2.5 rounded-xl border border-border/80 shadow-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0">
-              <Clock className="h-3.5 w-3.5 text-primary" /> Date Sort:
-            </span>
-            <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5">
-              <button
-                type="button"
-                onClick={() => setDateSort('newest')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                  dateSort === 'newest'
-                    ? 'bg-primary text-primary-foreground shadow-xs font-bold'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Newest First
-              </button>
-              <button
-                type="button"
-                onClick={() => setDateSort('oldest')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                  dateSort === 'oldest'
-                    ? 'bg-primary text-primary-foreground shadow-xs font-bold'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Oldest First (FIFO)
-              </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0">
+                <Clock className="h-3.5 w-3.5 text-primary" /> Date Sort:
+              </span>
+              <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setDateSort('newest')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    dateSort === 'newest'
+                      ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Newest First
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateSort('oldest')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    dateSort === 'oldest'
+                      ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Oldest First (FIFO)
+                </button>
+              </div>
+            </div>
+
+            {/* Date Picker Filter */}
+            <div className="flex items-center gap-1.5 bg-background border border-input rounded-md px-2.5 h-8 text-xs">
+              <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
+                aria-label="Filter parcels by date"
+                title="Filter by date"
+              />
+              {dateFilter && (
+                <button
+                  type="button"
+                  onClick={() => setDateFilter('')}
+                  className="text-xs text-muted-foreground hover:text-foreground font-semibold px-1"
+                  title="Clear date filter"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
           <span className="text-[11px] text-muted-foreground">

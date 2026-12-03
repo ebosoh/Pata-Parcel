@@ -47,7 +47,8 @@ import {
   LayoutGrid,
   Table2,
   Plus,
-  Printer
+  Printer,
+  Calendar,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/constants';
 
@@ -110,6 +111,18 @@ function formatArrivalTime(dateStr: string) {
   return { relative, exact, full: `${dateFormatted}, ${exact}` };
 }
 
+function matchesDate(dateStr: string, filterDate: string): boolean {
+  if (!filterDate) return true;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return false;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const localDate = `${y}-${m}-${day}`;
+  const isoDate = d.toISOString().split('T')[0];
+  return localDate === filterDate || isoDate === filterDate;
+}
+
 function getPaymentBadge(status: string) {
   switch (status) {
     case 'paid':
@@ -146,6 +159,7 @@ function PapQueuePage() {
   // Filter & Selection state
   const [searchQuery, setSearchQuery] = useState('');
   const [sellerFilter, setSellerFilter] = useState<string>('all');
+  const [dateFilter, setDateFilter] = useState('');
   const [timeSort, setTimeSort] = useState<SortOrder>('newest');
   const [viewMode, setViewMode] = useState<ViewMode>('by_seller');
   const [displayFormat, setDisplayFormat] = useState<'card' | 'table'>(() => {
@@ -202,6 +216,10 @@ function PapQueuePage() {
       result = result.filter(p => p.seller_id === sellerFilter);
     }
 
+    if (dateFilter) {
+      result = result.filter(p => matchesDate(p.created_at, dateFilter));
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter(p => {
@@ -220,7 +238,7 @@ function PapQueuePage() {
       const timeB = new Date(b.created_at).getTime();
       return timeSort === 'newest' ? timeB - timeA : timeA - timeB;
     });
-  }, [incomingParcels, sellerFilter, searchQuery, timeSort]);
+  }, [incomingParcels, sellerFilter, dateFilter, searchQuery, timeSort]);
 
   // Group filtered parcels by seller
   const sellerGroups = useMemo(() => {
@@ -445,8 +463,8 @@ function PapQueuePage() {
 
         {/* Filters & Sorting Controls */}
         <div className="bg-card p-3 rounded-xl border border-border/80 shadow-xs space-y-3">
-          {/* Row 1: Search & Seller Filter */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {/* Row 1: Search, Seller Filter, Date Picker */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {/* Search Input */}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -481,6 +499,29 @@ function PapQueuePage() {
                 ))}
               </SelectContent>
             </Select>
+
+            {/* Date filter */}
+            <div className="flex items-center gap-1.5 bg-background border border-input rounded-md px-2.5 h-9 text-xs">
+              <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="bg-transparent text-xs text-foreground focus:outline-none flex-1"
+                aria-label="Filter by arrival date"
+                title="Filter by arrival date"
+              />
+              {dateFilter && (
+                <button
+                  type="button"
+                  onClick={() => setDateFilter('')}
+                  className="text-xs text-muted-foreground hover:text-foreground font-semibold px-1"
+                  title="Clear date filter"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Row 2: Arrival Time Sort & View Mode Switcher */}
@@ -631,15 +672,15 @@ function PapQueuePage() {
             <Inbox className="h-12 w-12 mx-auto text-muted-foreground/60 mb-3" />
             <h2 className="font-semibold text-foreground text-sm">No incoming parcels in queue</h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-              {searchQuery || sellerFilter !== 'all'
-                ? 'No parcels match your search or seller filter.'
+              {searchQuery || sellerFilter !== 'all' || dateFilter
+                ? 'No parcels match your search, seller, or date filter.'
                 : 'When online sellers dispatch parcels, they will appear here for PAP staff and admins to receive.'}
             </p>
-            {(searchQuery || sellerFilter !== 'all') && (
+            {(searchQuery || sellerFilter !== 'all' || dateFilter) && (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => { setSearchQuery(''); setSellerFilter('all'); }}
+                onClick={() => { setSearchQuery(''); setSellerFilter('all'); setDateFilter(''); }}
                 className="mt-3 text-xs"
               >
                 Clear Filters
