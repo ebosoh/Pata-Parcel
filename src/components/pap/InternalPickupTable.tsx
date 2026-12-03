@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -7,7 +8,7 @@ import { usePagination } from '@/hooks/usePagination';
 import { formatPhoneDisplay } from '@/lib/constants';
 import { formatStay, internalPickupTotalDue, INTERNAL_PICKUP_LATE_FEE } from '@/lib/internalPickup';
 import type { ParcelWithSeller } from '@/hooks/usePapOperations';
-import { Inbox, CheckCircle, RotateCcw } from 'lucide-react';
+import { Inbox, CheckCircle, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface Props {
   parcels: ParcelWithSeller[];
@@ -17,6 +18,8 @@ interface Props {
   onReversePickup?: (parcelId: string, referenceNumber?: string) => void;
   submitting?: boolean;
   deliveredIds?: Record<string, boolean>;
+  sortOrder?: 'newest' | 'oldest';
+  onToggleSort?: () => void;
 }
 
 function formatCreated(dateStr: string) {
@@ -51,10 +54,24 @@ export function InternalPickupTable({
   onReversePickup,
   submitting = false,
   deliveredIds = {},
+  sortOrder = 'newest',
+  onToggleSort,
 }: Props) {
-  const pagination = usePagination(parcels);
+  const [internalSort, setInternalSort] = useState<'newest' | 'oldest'>('newest');
+  const activeSort = onToggleSort ? sortOrder : internalSort;
+  const handleToggle = onToggleSort ?? (() => setInternalSort((prev) => (prev === 'newest' ? 'oldest' : 'newest')));
 
-  if (parcels.length === 0) {
+  const sortedParcels = onToggleSort
+    ? parcels
+    : [...parcels].sort((a, b) => {
+        const timeA = new Date(a.created_at).getTime();
+        const timeB = new Date(b.created_at).getTime();
+        return activeSort === 'newest' ? timeB - timeA : timeA - timeB;
+      });
+
+  const pagination = usePagination(sortedParcels);
+
+  if (sortedParcels.length === 0) {
     return (
       <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-border bg-card/50">
         <Inbox className="h-12 w-12 mx-auto text-muted-foreground/60 mb-3" />
@@ -70,7 +87,7 @@ export function InternalPickupTable({
     <>
       {/* Phones: stacked rows */}
       <div className="space-y-2 sm:hidden">
-        {parcels.map((p) => {
+        {sortedParcels.map((p) => {
           const isDelivered = deliveredIds[p.id] || p.tracking_status === 'delivered';
           return (
             <div key={p.id} className="rounded-xl border border-border/80 bg-card p-3 text-xs space-y-2">
@@ -142,7 +159,21 @@ export function InternalPickupTable({
               <TableRow>
                 <TableHead className="font-bold text-foreground">Tracking Code</TableHead>
                 <TableHead className="font-bold text-foreground">Buyer</TableHead>
-                <TableHead className="font-bold text-foreground">Date Created</TableHead>
+                <TableHead className="font-bold text-foreground">
+                  <button
+                    type="button"
+                    onClick={handleToggle}
+                    className="inline-flex items-center gap-1.5 font-bold text-foreground hover:text-primary transition-colors cursor-pointer group"
+                    title={activeSort === 'newest' ? 'Sorted: Newest date first (click for FIFO oldest)' : 'Sorted: Oldest date first (click for newest)'}
+                  >
+                    <span>Date Created</span>
+                    {activeSort === 'newest' ? (
+                      <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                    ) : (
+                      <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                    )}
+                  </button>
+                </TableHead>
                 <TableHead className="font-bold text-foreground">Stay</TableHead>
                 <TableHead className="font-bold text-foreground">Total Due</TableHead>
                 <TableHead className="text-right pr-4">Actions</TableHead>

@@ -10,6 +10,9 @@ import {
   ShieldAlert,
   Upload,
   XCircle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
@@ -59,6 +62,7 @@ function PapReceiptUploadPage() {
   } = usePapOperations(isStaff ? user?.id : null);
 
   const [search, setSearch] = useState('');
+  const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
   const [activeParcel, setActiveParcel] = useState<ParcelWithSeller | null>(null);
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -109,6 +113,14 @@ function PapReceiptUploadPage() {
       );
     });
   }, [pendingQueue, search]);
+
+  const sortedQueue = useMemo(() => {
+    return [...filteredQueue].sort((a, b) => {
+      const timeA = new Date(a.created_at).getTime();
+      const timeB = new Date(b.created_at).getTime();
+      return dateSort === 'newest' ? timeB - timeA : timeA - timeB;
+    });
+  }, [filteredQueue, dateSort]);
 
   const handleOpenScanner = (parcel: ParcelWithSeller) => {
     setActiveParcel(parcel);
@@ -249,15 +261,52 @@ function PapReceiptUploadPage() {
           </div>
         </div>
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by order code, buyer, phone, seller, destination, or SACCO..."
-            className="pl-9 text-sm"
-          />
+        {/* Search & Sort Controls */}
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by order code, buyer, phone, seller, destination, or SACCO..."
+              className="pl-9 text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-card p-2.5 rounded-xl border border-border/80 shadow-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0">
+                <Clock className="h-3.5 w-3.5 text-primary" /> Date Sort:
+              </span>
+              <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setDateSort('newest')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    dateSort === 'newest'
+                      ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Newest First
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateSort('oldest')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    dateSort === 'oldest'
+                      ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Oldest First (FIFO)
+                </button>
+              </div>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {sortedQueue.length} parcel{sortedQueue.length === 1 ? '' : 's'}
+            </span>
+          </div>
         </div>
 
         {/* Queue Table */}
@@ -266,7 +315,7 @@ function PapReceiptUploadPage() {
             <div className="flex items-center justify-center py-12 text-xs text-muted-foreground gap-2">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading pending parcels…
             </div>
-          ) : filteredQueue.length === 0 ? (
+          ) : sortedQueue.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-2">
               <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
               <p className="text-sm font-bold text-foreground">
@@ -289,14 +338,35 @@ function PapReceiptUploadPage() {
                     <th className="px-4 py-3 font-semibold">Buyer</th>
                     <th className="px-4 py-3 font-semibold">Seller</th>
                     <th className="px-4 py-3 font-semibold">Destination / SACCO</th>
+                    <th className="px-4 py-3 font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setDateSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+                        className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors cursor-pointer group"
+                        title={dateSort === 'newest' ? 'Sorted: Newest date first (click for FIFO oldest)' : 'Sorted: Oldest date first (click for newest)'}
+                      >
+                        <span>Date Dispatched</span>
+                        {dateSort === 'newest' ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                        ) : (
+                          <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                        )}
+                      </button>
+                    </th>
                     <th className="px-4 py-3 font-semibold">Status</th>
                     <th className="px-4 py-3 font-semibold text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredQueue.map((parcel) => {
+                  {sortedQueue.map((parcel) => {
                     const sellerLabel =
                       parcel.seller?.business_name || parcel.seller?.owner_name || 'Seller';
+                    const createdDate = new Date(parcel.created_at).toLocaleDateString('en-KE', {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
                     return (
                       <tr key={parcel.id} className="hover:bg-muted/20">
                         <td className="px-4 py-3 font-mono font-bold text-primary whitespace-nowrap">
@@ -313,6 +383,7 @@ function PapReceiptUploadPage() {
                             <p className="text-[11px] text-muted-foreground">{parcel.psv_sacco}</p>
                           )}
                         </td>
+                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{createdDate}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <Badge
                             variant={parcel.tracking_status === 'on_transit' ? 'secondary' : 'outline'}

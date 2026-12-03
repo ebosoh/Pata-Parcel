@@ -35,6 +35,8 @@ interface PapQueueTableProps {
   onReceiveSingle: (id: string) => void;
   actionLoading: boolean;
   onRefetch: () => void;
+  sortOrder?: 'newest' | 'oldest';
+  onToggleSort?: () => void;
 }
 
 function formatArrivalTime(dateStr: string) {
@@ -93,16 +95,30 @@ export function PapQueueTable({
   onReceiveSingle,
   actionLoading,
   onRefetch,
+  sortOrder = 'newest',
+  onToggleSort,
 }: PapQueueTableProps) {
+  const [internalSort, setInternalSort] = useState<'newest' | 'oldest'>('newest');
+  const activeSort = onToggleSort ? sortOrder : internalSort;
+  const handleToggle = onToggleSort ?? (() => setInternalSort((prev) => (prev === 'newest' ? 'oldest' : 'newest')));
+
+  const sortedParcels = onToggleSort
+    ? parcels
+    : [...parcels].sort((a, b) => {
+        const timeA = new Date(a.created_at).getTime();
+        const timeB = new Date(b.created_at).getTime();
+        return activeSort === 'newest' ? timeB - timeA : timeA - timeB;
+      });
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const pagination = usePagination(parcels);
+  const pagination = usePagination(sortedParcels);
 
   const toggleExpand = (id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
-  const allSelected = parcels.length > 0 && parcels.every((p) => selectedIds.includes(p.id));
-  const someSelected = parcels.some((p) => selectedIds.includes(p.id)) && !allSelected;
+  const allSelected = sortedParcels.length > 0 && sortedParcels.every((p) => selectedIds.includes(p.id));
+  const someSelected = sortedParcels.some((p) => selectedIds.includes(p.id)) && !allSelected;
 
   return (
     <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs">
@@ -118,7 +134,21 @@ export function PapQueueTable({
                 />
               </TableHead>
               <TableHead className="w-8 px-1 text-center"></TableHead>
-              <TableHead className="font-bold text-foreground">Ref / Arrival</TableHead>
+              <TableHead className="font-bold text-foreground">
+                <button
+                  type="button"
+                  onClick={handleToggle}
+                  className="inline-flex items-center gap-1.5 font-bold text-foreground hover:text-primary transition-colors cursor-pointer group"
+                  title={activeSort === 'newest' ? 'Sorted: Newest arrival first (click for FIFO oldest)' : 'Sorted: Oldest arrival first (click for newest)'}
+                >
+                  <span>Ref / Arrival</span>
+                  {activeSort === 'newest' ? (
+                    <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                  ) : (
+                    <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                  )}
+                </button>
+              </TableHead>
               <TableHead className="font-bold text-foreground">Seller</TableHead>
               <TableHead className="font-bold text-foreground">Buyer</TableHead>
               <TableHead className="font-bold text-foreground">Destination & Method</TableHead>

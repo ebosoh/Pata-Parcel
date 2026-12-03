@@ -41,6 +41,8 @@ interface PapDispatchTableProps {
   onDispatchClick: (parcel: ParcelWithSeller) => void;
   onMarkDelivered: (parcelId: string, referenceNumber?: string) => void;
   onRefetch: () => void;
+  sortOrder?: 'newest' | 'oldest';
+  onToggleSort?: () => void;
 }
 
 function getStatusBadge(status: string) {
@@ -85,9 +87,23 @@ export function PapDispatchTable({
   onDispatchClick,
   onMarkDelivered,
   onRefetch,
+  sortOrder = 'newest',
+  onToggleSort,
 }: PapDispatchTableProps) {
+  const [internalSort, setInternalSort] = useState<'newest' | 'oldest'>('newest');
+  const activeSort = onToggleSort ? sortOrder : internalSort;
+  const handleToggle = onToggleSort ?? (() => setInternalSort((prev) => (prev === 'newest' ? 'oldest' : 'newest')));
+
+  const sortedParcels = onToggleSort
+    ? parcels
+    : [...parcels].sort((a, b) => {
+        const timeA = new Date(a.created_at).getTime();
+        const timeB = new Date(b.created_at).getTime();
+        return activeSort === 'newest' ? timeB - timeA : timeA - timeB;
+      });
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const pagination = usePagination(parcels);
+  const pagination = usePagination(sortedParcels);
 
   const toggleExpand = (id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -100,7 +116,21 @@ export function PapDispatchTable({
           <TableHeader className="bg-muted/40">
             <TableRow>
               <TableHead className="w-10 px-2 text-center"></TableHead>
-              <TableHead className="font-bold text-foreground">Ref / Code</TableHead>
+              <TableHead className="font-bold text-foreground">
+                <button
+                  type="button"
+                  onClick={handleToggle}
+                  className="inline-flex items-center gap-1.5 font-bold text-foreground hover:text-primary transition-colors cursor-pointer group"
+                  title={activeSort === 'newest' ? 'Sorted: Newest date first (click for oldest)' : 'Sorted: Oldest date first (click for newest)'}
+                >
+                  <span>Ref / Date</span>
+                  {activeSort === 'newest' ? (
+                    <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                  ) : (
+                    <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                  )}
+                </button>
+              </TableHead>
               <TableHead className="font-bold text-foreground">Seller</TableHead>
               <TableHead className="font-bold text-foreground">Buyer</TableHead>
               <TableHead className="font-bold text-foreground">Destination & Method</TableHead>

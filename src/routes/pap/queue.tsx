@@ -655,6 +655,8 @@ function PapQueuePage() {
             onReceiveSingle={handleReceiveSingle}
             actionLoading={actionLoading}
             onRefetch={refetch}
+            sortOrder={timeSort}
+            onToggleSort={() => setTimeSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
           />
         ) : viewMode === 'by_seller' ? (
           /* ========================================================================= */

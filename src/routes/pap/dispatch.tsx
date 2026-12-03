@@ -49,7 +49,9 @@ import {
   Table2,
   Plus,
   Printer,
-  RotateCcw
+  RotateCcw,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/constants';
 
@@ -119,6 +121,7 @@ export function PapDispatchPage() {
     }
   }, [isAssistant, tabParam]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
   const [viewMode, setViewMode] = useState<'card' | 'table'>(() => {
     if (typeof window !== 'undefined') {
       return (localStorage.getItem('pap_dispatch_view_mode') as 'card' | 'table') || 'card';
@@ -261,17 +264,26 @@ export function PapDispatchPage() {
         : activeTab === 'transit'
           ? transitParcels
           : filteredInternalParcels;
-    if (!searchQuery.trim()) return list;
-    const q = searchQuery.toLowerCase();
-    return list.filter(p => {
-      const matchBuyer = p.buyer_name?.toLowerCase().includes(q);
-      const matchBuyerPhone = p.buyer_phone?.includes(q);
-      const matchDest = p.destination?.toLowerCase().includes(q);
-      const matchRef = p.reference_number?.toLowerCase().includes(q);
-      const matchSeller = p.seller?.business_name?.toLowerCase().includes(q);
-      return matchBuyer || matchBuyerPhone || matchDest || matchRef || matchSeller;
+
+    let result = list;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(p => {
+        const matchBuyer = p.buyer_name?.toLowerCase().includes(q);
+        const matchBuyerPhone = p.buyer_phone?.includes(q);
+        const matchDest = p.destination?.toLowerCase().includes(q);
+        const matchRef = p.reference_number?.toLowerCase().includes(q);
+        const matchSeller = p.seller?.business_name?.toLowerCase().includes(q);
+        return matchBuyer || matchBuyerPhone || matchDest || matchRef || matchSeller;
+      });
+    }
+
+    return [...result].sort((a, b) => {
+      const timeA = new Date(a.created_at).getTime();
+      const timeB = new Date(b.created_at).getTime();
+      return dateSort === 'newest' ? timeB - timeA : timeA - timeB;
     });
-  }, [isAssistant, activeTab, sortingParcels, transitParcels, filteredInternalParcels, searchQuery]);
+  }, [isAssistant, activeTab, sortingParcels, transitParcels, filteredInternalParcels, searchQuery, dateSort]);
 
   const internalPagination = usePagination(displayList);
 
@@ -613,6 +625,42 @@ export function PapDispatchPage() {
           </div>
         </div>
 
+        {/* Date Sort Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-card p-2.5 rounded-xl border border-border/80 shadow-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0">
+              <Clock className="h-3.5 w-3.5 text-primary" /> Date Sort:
+            </span>
+            <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5">
+              <button
+                type="button"
+                onClick={() => setDateSort('newest')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dateSort === 'newest'
+                    ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Newest First
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateSort('oldest')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dateSort === 'oldest'
+                    ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Oldest First (FIFO)
+              </button>
+            </div>
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            {displayList.length} parcel{displayList.length === 1 ? '' : 's'}
+          </span>
+        </div>
+
         {/* Internal Pick-up Sub-filter & Actions Bar */}
         {activeTab === 'internal' && !loading && internalParcels.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/40 p-2 rounded-xl border border-border/60">
@@ -717,7 +765,21 @@ export function PapDispatchPage() {
                   <tr className="bg-muted/20 border-b border-border text-muted-foreground">
                     <th className="text-left px-3 py-2 font-semibold">Ref #</th>
                     <th className="text-left px-3 py-2 font-semibold">Buyer</th>
-                    <th className="text-left px-3 py-2 font-semibold">Date Created</th>
+                    <th className="text-left px-3 py-2 font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setDateSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+                        className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors cursor-pointer group"
+                        title={dateSort === 'newest' ? 'Sorted: Newest date first (click for FIFO oldest)' : 'Sorted: Oldest date first (click for newest)'}
+                      >
+                        <span>Date Created</span>
+                        {dateSort === 'newest' ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                        ) : (
+                          <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                        )}
+                      </button>
+                    </th>
                     <th className="text-left px-3 py-2 font-semibold">Stay</th>
                     <th className="text-left px-3 py-2 font-semibold">Total Due</th>
                     <th className="text-right px-3 py-2 font-semibold">Actions</th>
@@ -832,6 +894,8 @@ export function PapDispatchPage() {
             onShareReceipt={handleShareReceipt}
             deliveredIds={deliveredIds}
             submitting={submitting}
+            sortOrder={dateSort}
+            onToggleSort={() => setDateSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
             onDispatchClick={(parcel) => {
               setSelectedParcel(parcel);
               if (parcel.sending_method === 'psv') setDispatchType('psv_official');
