@@ -12,6 +12,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { TRACKING_STAGES, SENDING_METHODS, PACKAGE_TYPES } from '@/lib/constants';
+import { notifyPendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import type { Parcel } from '@/types/database';
 
 const selectCls = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
@@ -66,6 +67,7 @@ export function AdminParcelControls({
     if (error) return void toast.error(`Could not save: ${error.message}`);
     toast.success(`Saved changes to ${parcel.reference_number}`);
     setEditOpen(false);
+    notifyPendingReceiptsChanged();
     onChanged();
   };
 
@@ -76,6 +78,7 @@ export function AdminParcelControls({
     if (error) return void toast.error(`Could not delete: ${error.message}`);
     toast.success(`Deleted ${parcel.reference_number}`);
     setDeleteOpen(false);
+    notifyPendingReceiptsChanged();
     onChanged();
   };
 

@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { usePapOperations, type ParcelWithSeller } from '@/hooks/usePapOperations';
 import { isStaffAccount } from '@/lib/bulkReceiptSharing';
+import { notifyPendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import { supabase } from '@/lib/supabase';
 import type { TrackingStatus } from '@/types/database';
 
@@ -178,6 +179,12 @@ function PapReceiptUploadPage() {
       toast.error('Could not dismiss this parcel from the queue.');
       return;
     }
+    setCompletedIds((prev) => {
+      const next = new Set(prev);
+      next.add(parcel.id);
+      return next;
+    });
+    notifyPendingReceiptsChanged();
     toast.success(`${parcel.reference_number} removed from pending queue.`);
     await refetch();
   };
@@ -212,6 +219,14 @@ function PapReceiptUploadPage() {
       return;
     }
 
+    if (prevStatus === 'sorting') {
+      setCompletedIds((prev) => {
+        const next = new Set(prev);
+        next.add(parcel.id);
+        return next;
+      });
+    }
+    notifyPendingReceiptsChanged();
     toast.success(`${parcel.reference_number} reverted back to ${prevLabel}.`);
     await refetch();
   };

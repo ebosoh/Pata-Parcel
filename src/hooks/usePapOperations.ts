@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { saveDispatchDriver } from '@/lib/drivers';
 import { notifyReceiptsChanged, watchForStaleReceipts } from '@/lib/receiptEvents';
+import { notifyPendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import type { Parcel, ParcelTracking, ParcelReceipt, TrackingStatus, Destination } from '@/types/database';
 import type { CreateParcelInput } from '@/hooks/useParcels';
 
@@ -59,7 +60,8 @@ export function usePapOperations(staffUserId?: string | null) {
     const { data, error: rErr } = await supabase
       .from('parcel_receipts')
       .select('*')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(5000);
 
     if (rErr) return;
 
@@ -67,11 +69,12 @@ export function usePapOperations(staffUserId?: string | null) {
     (data || []).forEach(r => {
       if (!map[r.parcel_id]) map[r.parcel_id] = r;
     });
-    setReceiptsByParcel(map);
+    setReceiptsByParcel(prev => ({ ...prev, ...map }));
   }, []);
 
   // Fetch all parcels with seller details and their linked receipts
-  const fetchParcels = useCallback(async (silent = false) => {
+  const fetchParcels = useCallback(async (silentArg: boolean | { silent?: boolean } = false) => {
+    const silent = typeof silentArg === 'boolean' ? silentArg : Boolean(silentArg?.silent);
     // Background refreshes stay silent so the lists do not flash a spinner
     if (!silent) {
       setLoading(true);
@@ -83,7 +86,8 @@ export function usePapOperations(staffUserId?: string | null) {
       const { data: parcelsData, error: pErr } = await supabase
         .from('parcels')
         .select('*, parcel_receipts(*)')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(5000);
 
       if (pErr) throw pErr;
 
@@ -190,7 +194,8 @@ export function usePapOperations(staffUserId?: string | null) {
 
       await supabase.from('parcel_tracking').insert(trackingRows as any);
 
-      await fetchParcels();
+      await fetchParcels({ silent: true });
+      notifyPendingReceiptsChanged();
       return { error: null };
     } catch (err: any) {
       return { error: err };
@@ -260,7 +265,8 @@ export function usePapOperations(staffUserId?: string | null) {
         notes,
       } as any);
 
-      await fetchParcels();
+      await fetchParcels({ silent: true });
+      notifyPendingReceiptsChanged();
       return { error: null };
     } catch (err: any) {
       return { error: err };
@@ -289,7 +295,8 @@ export function usePapOperations(staffUserId?: string | null) {
         notes: notes || 'Parcel confirmed delivered to buyer / customer',
       } as any);
 
-      await fetchParcels();
+      await fetchParcels({ silent: true });
+      notifyPendingReceiptsChanged();
       return { error: null };
     } catch (err: any) {
       return { error: err };
@@ -318,7 +325,8 @@ export function usePapOperations(staffUserId?: string | null) {
         notes: notes || 'Pick-up action reversed by admin — parcel returned to sorting',
       } as any);
 
-      await fetchParcels();
+      await fetchParcels({ silent: true });
+      notifyPendingReceiptsChanged();
       return { error: null };
     } catch (err: any) {
       return { error: err };
@@ -349,7 +357,8 @@ export function usePapOperations(staffUserId?: string | null) {
 
       await supabase.from('parcel_tracking').insert(trackingRows as any);
 
-      await fetchParcels();
+      await fetchParcels({ silent: true });
+      notifyPendingReceiptsChanged();
       return { error: null };
     } catch (err: any) {
       return { error: err };
@@ -393,11 +402,26 @@ export function usePapOperations(staffUserId?: string | null) {
 
       // Optimistically record receipt so queues update immediately
       if (receiptRecord) {
+        const typedReceipt = receiptRecord as ParcelReceipt;
         setReceiptsByParcel(prev => ({
           ...prev,
-          [parcelId]: receiptRecord as ParcelReceipt,
+          [parcelId]: typedReceipt,
         }));
+        setParcels(prev =>
+          prev.map(p => {
+            if (p.id !== parcelId) return p;
+            const existing = Array.isArray((p as any).parcel_receipts)
+              ? ((p as any).parcel_receipts as ParcelReceipt[])
+              : [];
+            return {
+              ...p,
+              tracking_status: 'delivered' as TrackingStatus,
+              parcel_receipts: [typedReceipt, ...existing],
+            } as ParcelWithSeller;
+          }),
+        );
       }
+      notifyPendingReceiptsChanged();
 
       // When a receipt is uploaded and shared for a SACCO parcel, mark parcel as delivered
       try {
@@ -419,7 +443,8 @@ export function usePapOperations(staffUserId?: string | null) {
         console.warn('Could not mark parcel delivered upon receipt upload:', markErr);
       }
 
-      await Promise.all([fetchReceipts(), fetchParcels()]);
+      await Promise.all([fetchReceipts(), fetchParcels({ silent: true })]);
+      notifyPendingReceiptsChanged();
       return { data: receiptRecord as ParcelReceipt, error: null };
     } catch (err: any) {
       return { data: null, error: err };

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { onReceiptsChanged, watchForStaleReceipts } from '@/lib/receiptEvents';
+import { subscribePendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import { Button } from '@/components/ui/button';
 
 /** Red banner for staff/admin counting PSV parcels in transit with no shared receipt. */
@@ -12,9 +13,10 @@ export function PendingReceiptsBanner() {
   const load = useCallback(async () => {
     const { data: parcels, error } = await supabase
       .from('parcels')
-      .select('*, parcel_receipts(id)')
+      .select('id, receipt_not_required, parcel_receipts(id)')
       .in('tracking_status', ['on_transit', 'delivered'])
-      .eq('sending_method', 'psv');
+      .eq('sending_method', 'psv')
+      .limit(5000);
 
     // Keep the last known count if a refresh fails
     if (error) return;
@@ -43,11 +45,13 @@ export function PendingReceiptsBanner() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'parcels' }, refresh)
       .subscribe();
     const stopListening = onReceiptsChanged(refresh);
+    const stopPendingListening = subscribePendingReceiptsChanged(refresh);
     const stopWatching = watchForStaleReceipts(refresh);
 
     return () => {
       if (timer) clearTimeout(timer);
       stopListening();
+      stopPendingListening();
       stopWatching();
       supabase.removeChannel(ch);
     };
