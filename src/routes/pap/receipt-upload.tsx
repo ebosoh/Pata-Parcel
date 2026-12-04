@@ -91,12 +91,12 @@ function PapReceiptUploadPage() {
     }
   }, [authLoading, isAuthenticated, navigate]);
 
-  // Queue: PSV parcels in on_transit or delivered that do not have a receipt yet
+  // Queue: PSV parcels in on_transit that do not have a receipt yet (delivered parcels exit the queue)
   const pendingQueue = useMemo(() => {
     return parcels.filter((p) => {
       if (completedIds.has(p.id)) return false;
       if (p.sending_method !== 'psv') return false;
-      if (p.tracking_status !== 'on_transit' && p.tracking_status !== 'delivered') return false;
+      if (p.tracking_status !== 'on_transit') return false;
       if ((p as { receipt_not_required?: boolean }).receipt_not_required) return false;
       const embeddedReceipts = (p as { parcel_receipts?: unknown[] }).parcel_receipts;
       if (Array.isArray(embeddedReceipts) && embeddedReceipts.length > 0) return false;
@@ -273,7 +273,7 @@ function PapReceiptUploadPage() {
               Receipt Upload Queue
             </h1>
             <p className="text-xs text-muted-foreground">
-              Dispatched PSV parcels (In Transit &amp; Delivered) awaiting a scanned SACCO receipt.
+              Dispatched PSV parcels (In Transit) awaiting a scanned SACCO receipt.
             </p>
           </div>
           <div className="flex items-center gap-2">

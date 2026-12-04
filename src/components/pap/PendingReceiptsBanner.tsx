@@ -14,7 +14,7 @@ export function PendingReceiptsBanner() {
     const { data: parcels, error } = await supabase
       .from('parcels')
       .select('id, receipt_not_required, parcel_receipts(id)')
-      .in('tracking_status', ['on_transit', 'delivered'])
+      .eq('tracking_status', 'on_transit')
       .eq('sending_method', 'psv')
       .limit(5000);
 
