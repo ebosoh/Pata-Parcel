@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      buyer_receipt_download_grants: {
+        Row: {
+          expires_at: string
+          id: string
+          object_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          id?: string
+          object_name: string
+        }
+        Update: {
+          expires_at?: string
+          id?: string
+          object_name?: string
+        }
+        Relationships: []
+      }
       complaints: {
         Row: {
           buyer_name: string
@@ -30,6 +49,7 @@ export type Database = {
           source: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           buyer_name: string
           buyer_phone: string
@@ -77,6 +97,7 @@ export type Database = {
           name: string
           region: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_active?: boolean
@@ -103,6 +124,7 @@ export type Database = {
           sacco_name: string | null
           vehicle_plate: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -151,6 +173,7 @@ export type Database = {
           shared_with_buyer_at: string | null
           uploaded_by: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -186,6 +209,7 @@ export type Database = {
           status: string
           updated_by: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -232,6 +256,7 @@ export type Database = {
           platform_fee_paid: boolean
           product_image_url: string | null
           psv_sacco: string | null
+          receipt_not_required: boolean
           reference_number: string
           seller_id: string
           sending_fee_per_package: number
@@ -240,6 +265,7 @@ export type Database = {
           tracking_status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           buyer_name: string
           buyer_phone: string
@@ -259,6 +285,7 @@ export type Database = {
           platform_fee_paid?: boolean
           product_image_url?: string | null
           psv_sacco?: string | null
+          receipt_not_required?: boolean
           reference_number?: string
           seller_id: string
           sending_fee_per_package?: number
@@ -286,6 +313,7 @@ export type Database = {
           platform_fee_paid?: boolean
           product_image_url?: string | null
           psv_sacco?: string | null
+          receipt_not_required?: boolean
           reference_number?: string
           seller_id?: string
           sending_fee_per_package?: number
@@ -305,6 +333,7 @@ export type Database = {
           phone: string
           seller_id: string
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           created_at?: string
@@ -329,6 +358,7 @@ export type Database = {
           created_at: string
           parcel_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -348,6 +378,7 @@ export type Database = {
           last_attempt_at: string
           phone: string
         }
+        ComputedFields: never
         Insert: {
           blacklisted_at?: string | null
           duplicate_attempts?: number
@@ -376,6 +407,7 @@ export type Database = {
           role: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           business_name?: string | null
           business_type?: string | null
@@ -411,6 +443,7 @@ export type Database = {
           name: string
           route: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_active?: boolean
@@ -431,6 +464,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -448,9 +482,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_activate_seller: { Args: { _seller_id: string }; Returns: Json }
       admin_delete_parcel: { Args: { _parcel_id: string }; Returns: undefined }
+      admin_get_sellers_auth_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          email_confirmed: boolean
+          id: string
+        }[]
+      }
       admin_list_staff: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           email: string
           owner_name: string
@@ -467,6 +510,14 @@ export type Database = {
         Args: { _input: Json; _seller_id: string }
         Returns: Json
       }
+      get_buyer_order_receipts: {
+        Args: {
+          _order_link_code: string
+          _phone: string
+          _tracking_code: string
+        }
+        Returns: Json
+      }
       get_order_seller: {
         Args: { _code: string }
         Returns: {
@@ -474,6 +525,20 @@ export type Database = {
           location: string
           owner_name: string
         }[]
+      }
+      get_order_seller_avatar: { Args: { _code: string }; Returns: string }
+      grant_buyer_receipt_download: {
+        Args: {
+          _order_link_code: string
+          _phone: string
+          _receipt_id: string
+          _tracking_code: string
+        }
+        Returns: string
+      }
+      has_active_buyer_receipt_grant: {
+        Args: { _object_name: string }
+        Returns: boolean
       }
       has_role: {
         Args: {
@@ -483,11 +548,20 @@ export type Database = {
         Returns: boolean
       }
       is_pap_staff: { Args: { _uid: string }; Returns: boolean }
+      is_seller_order_avatar: {
+        Args: { _object_name: string }
+        Returns: boolean
+      }
       mark_receipt_shared_with_buyer: {
         Args: { p_receipt_id: string }
         Returns: boolean
       }
+      normalize_ke_phone_last9: { Args: { _phone: string }; Returns: string }
       normalize_phone: { Args: { _phone: string }; Returns: string }
+      normalize_seller_avatar_path: {
+        Args: { _value: string }
+        Returns: string
+      }
       resolve_buyer_complaint: {
         Args: { p_complaint_id: string }
         Returns: boolean
