@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { saveDispatchDriver } from '@/lib/drivers';
+import { notifyReceiptsChanged, watchForStaleReceipts } from '@/lib/receiptEvents';
 import type { Parcel, ParcelTracking, ParcelReceipt, TrackingStatus, Destination } from '@/types/database';
 import type { CreateParcelInput } from '@/hooks/useParcels';
 
@@ -70,9 +71,12 @@ export function usePapOperations(staffUserId?: string | null) {
   }, []);
 
   // Fetch all parcels with seller details and their linked receipts
-  const fetchParcels = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchParcels = useCallback(async (silent = false) => {
+    // Background refreshes stay silent so the lists do not flash a spinner
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
       // Fetch parcels with linked parcel_receipts so receipt presence is never missed by row caps
@@ -119,10 +123,12 @@ export function usePapOperations(staffUserId?: string | null) {
       }));
 
       setParcels(combined);
+      // Let counters elsewhere on the screen (pending-receipts banner) refresh at once
+      notifyReceiptsChanged();
     } catch (err: any) {
-      setError(err?.message || 'Failed to fetch operations parcels');
+      if (!silent) setError(err?.message || 'Failed to fetch operations parcels');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -132,26 +138,28 @@ export function usePapOperations(staffUserId?: string | null) {
     fetchParcels();
     fetchReceipts();
 
+    // Live updates and the safety-net refresh share one debounced silent reload
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refreshQuietly = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void fetchReceipts();
+        void fetchParcels(true);
+      }, 300);
+    };
+
     const channel = supabase
-      .channel('pap_operations_parcels')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'parcels' },
-        () => {
-          fetchParcels();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'parcel_receipts' },
-        () => {
-          fetchReceipts();
-          fetchParcels();
-        }
-      )
+      .channel(`pap_operations_parcels-${Math.random().toString(36).slice(2)}`)
+      // Only parcels are published for live updates; every receipt upload also updates its parcel,
+      // and subscribing to an unpublished table makes the whole channel fail.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parcels' }, refreshQuietly)
       .subscribe();
 
+    const stopWatching = watchForStaleReceipts(refreshQuietly);
+
     return () => {
+      if (timer) clearTimeout(timer);
+      stopWatching();
       supabase.removeChannel(channel);
     };
   }, [staffUserId, fetchDestinations, fetchParcels, fetchReceipts]);

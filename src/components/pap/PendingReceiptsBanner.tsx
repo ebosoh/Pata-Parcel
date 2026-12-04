@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { onReceiptsChanged, watchForStaleReceipts } from '@/lib/receiptEvents';
 import { Button } from '@/components/ui/button';
 
 /** Red banner for staff/admin counting PSV parcels in transit with no shared receipt. */
@@ -9,11 +10,14 @@ export function PendingReceiptsBanner() {
   const [count, setCount] = useState(0);
 
   const load = useCallback(async () => {
-    const { data: parcels } = await supabase
+    const { data: parcels, error } = await supabase
       .from('parcels')
       .select('*, parcel_receipts(id)')
       .in('tracking_status', ['on_transit', 'delivered'])
       .eq('sending_method', 'psv');
+
+    // Keep the last known count if a refresh fails
+    if (error) return;
 
     setCount(
       (parcels || []).filter((p: any) => {
@@ -25,13 +29,28 @@ export function PendingReceiptsBanner() {
   }, []);
 
   useEffect(() => {
-    load();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void load(), 250);
+    };
+
+    void load();
     const ch = supabase
-      .channel('pending_receipts_banner')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'parcels' }, load)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'parcel_receipts' }, load)
+      .channel(`pending_receipts_banner-${Math.random().toString(36).slice(2)}`)
+      // Only parcels are published for live updates; every receipt upload also updates its parcel,
+      // and subscribing to an unpublished table makes the whole channel fail.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parcels' }, refresh)
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    const stopListening = onReceiptsChanged(refresh);
+    const stopWatching = watchForStaleReceipts(refresh);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      stopListening();
+      stopWatching();
+      supabase.removeChannel(ch);
+    };
   }, [load]);
 
   if (count === 0) return null;
