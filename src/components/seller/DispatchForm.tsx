@@ -144,7 +144,7 @@ export function DispatchForm({
       setSendingMethod('pickup_mtaani');
       setPsvSacco('');
       setPickPoint('');
-    } else if (trimmed === 'Pata Parcel (PAP Pick-up Points)') {
+    } else if (trimmed === 'Pick-up Point') {
       setSendingMethod('pata_parcel');
       setPsvSacco('');
       setPickPoint('');

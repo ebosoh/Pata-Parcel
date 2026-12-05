@@ -47,7 +47,7 @@ test('PSV-Driver sending fee is paid on delivery', () => {
 test('BUYER_SACCO_OPTIONS and DELIVERY_SACCO_OPTIONS include the 5 moved sending methods and all SACCOs', () => {
   assert.equal(DELIVERY_SACCO_OPTIONS, BUYER_SACCO_OPTIONS);
   assert.ok(BUYER_SACCO_OPTIONS.includes('Pick-up Mtaani'));
-  assert.ok(BUYER_SACCO_OPTIONS.includes('Pata Parcel (PAP Pick-up Points)'));
+  assert.ok(BUYER_SACCO_OPTIONS.includes('Pick-up Point'));
   assert.ok(BUYER_SACCO_OPTIONS.includes('Door to Door (Within Nairobi)'));
   assert.ok(BUYER_SACCO_OPTIONS.includes('PSV (SACCO)'));
   assert.ok(BUYER_SACCO_OPTIONS.includes('PSV-Driver'));

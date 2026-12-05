@@ -29,7 +29,7 @@ export const BUSINESS_TYPES = [
 // Sending methods
 export const SENDING_METHODS = [
   { value: 'pickup_mtaani', label: 'Pick-up Mtaani' },
-  { value: 'pata_parcel', label: 'Pata Parcel (PAP Pick-up Points)' },
+  { value: 'pata_parcel', label: 'Pick-up Point' },
   { value: 'door_to_door', label: 'Door to Door (Within Nairobi)' },
   { value: 'psv', label: 'PSV (SACCO)' },
   { value: 'psv_driver', label: 'PSV-Driver' },
@@ -86,7 +86,7 @@ export const SACCO_NAMES = [
 // Combined options for simplified buyer and seller dispatch forms: sending methods moved into the SACCO list
 export const BUYER_SACCO_OPTIONS = [
   'Pick-up Mtaani',
-  'Pata Parcel (PAP Pick-up Points)',
+  'Pick-up Point',
   'Door to Door (Within Nairobi)',
   'PSV (SACCO)',
   'PSV-Driver',
