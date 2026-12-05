@@ -15,7 +15,11 @@ DECLARE
   v_caller uuid := auth.uid();
   v_parcel public.parcels%ROWTYPE;
 BEGIN
-  IF v_caller IS NULL OR NOT public.is_staff_or_admin(v_caller) THEN
+  IF v_caller IS NULL OR NOT (
+    public.has_role(v_caller, 'pap_admin')
+    OR public.has_role(v_caller, 'pap_staff')
+    OR public.has_role(v_caller, 'assistant_staff')
+  ) THEN
     RETURN jsonb_build_object('error', 'Only PAP staff or admins can create staff dispatches');
   END IF;
 
