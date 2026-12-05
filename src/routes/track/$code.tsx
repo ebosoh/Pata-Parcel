@@ -112,7 +112,7 @@ function maskName(name: string) {
 function sendingMethodLabel(method: string) {
   const map: Record<string, string> = {
     pickup_mtaani: 'Pickup Mtaani',
-    pata_parcel: 'Pata Parcel Office',
+    pata_parcel: 'Pickup point',
     door_to_door: 'Door-to-Door',
     psv: 'PSV / Matatu',
     psv_driver: 'PSV Driver',

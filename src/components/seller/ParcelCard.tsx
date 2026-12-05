@@ -9,7 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TrackingProgressBar } from './TrackingProgressBar';
-import { PLATFORM_FEE_RATE } from '@/lib/constants';
+import { PLATFORM_FEE_RATE, normalizeSaccoName } from '@/lib/constants';
 import { 
   Package, 
   MapPin, 
@@ -35,17 +35,18 @@ interface ParcelCardProps {
 }
 
 function getMethodLabel(method: SendingMethod, sacco?: string | null): string {
+  const normalizedSacco = normalizeSaccoName(sacco);
   switch (method) {
     case 'pickup_mtaani':
       return 'Pick-up Mtaani';
     case 'pata_parcel':
-      return 'Pata Parcel (PAP Points)';
+      return 'Pickup point';
     case 'door_to_door':
       return 'Door to Door (Nairobi)';
     case 'psv':
-      return sacco ? `PSV (${sacco})` : 'PSV (SACCO)';
+      return normalizedSacco ? `PSV (${normalizedSacco})` : 'PSV (SACCO)';
     case 'psv_driver':
-      return sacco ? `PSV-Driver (${sacco})` : 'PSV-Driver';
+      return normalizedSacco ? `PSV-Driver (${normalizedSacco})` : 'PSV-Driver';
     default:
       return method;
   }

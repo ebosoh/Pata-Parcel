@@ -4,7 +4,7 @@ import { SACCO_NAMES } from '@/lib/constants';
 export function SaccoNetworkMarquee() {
   const featured = [
     { name: 'Ena Coach', hub: 'Western / Kisumu / Migori', type: 'Coach & Courier' },
-    { name: '2NK SACCO', hub: 'Nyeri / Karatina / Central', type: 'Express PSV' },
+    { name: '2NK', hub: 'Nyeri / Karatina / Central', type: 'Express PSV' },
     { name: 'Super Metro', hub: 'Nairobi Metro / Juja / Kikuyu', type: 'Metropolitan Express' },
     { name: 'Tahmid Coach', hub: 'Mombasa / Malindi / Coast', type: 'Inter-City Coach' },
     { name: 'Tulaga SACCO', hub: 'Nyandarua / Kinangop', type: 'Agricultural & Cargo' },
@@ -15,7 +15,7 @@ export function SaccoNetworkMarquee() {
     { name: 'Lopha Travels', hub: 'Limuru / Kiambu / Central', type: 'Fast Express' },
     { name: 'Unique SACCO', hub: 'Murang’a / Thika / Kenol', type: 'Stage Parcel' },
     { name: 'Luxury SACCO', hub: 'Nakuru / Eldoret / Rift', type: 'Western PSV' },
-    { name: 'County Link', hub: 'Countrywide Logistics', type: 'Cross-County' },
+    { name: 'CountyLink', hub: 'Countrywide Logistics', type: 'Cross-County' },
     { name: 'Pick-Up Mtaani', hub: 'Nairobi & Environs Lockers', type: 'Neighborhood Hubs' },
   ];
 

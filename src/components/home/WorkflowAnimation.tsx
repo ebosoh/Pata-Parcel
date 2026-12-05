@@ -149,7 +149,7 @@ export function WorkflowAnimation() {
                 <span className="h-2 w-2 rounded-full bg-blue-500" />
                 <span className="font-semibold text-foreground">Mount Kenya: Nyeri</span>
               </div>
-              <span className="font-mono font-bold text-primary text-[11px]">2NK SACCO</span>
+              <span className="font-mono font-bold text-primary text-[11px]">2NK</span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border">
               <div className="flex items-center gap-2">

@@ -6,6 +6,8 @@ export type ReceiptSortOption =
   | 'seller_asc'
   | 'seller_desc';
 
+import { normalizeSaccoName } from '@/lib/constants';
+
 export interface ReceiptWithSellerLike {
   created_at: string;
   parcel?: {
@@ -72,7 +74,9 @@ export function matchesSellerQuery(receipt: ReceiptWithSellerLike, query: string
 export function matchesSaccoName(saccoName: string | null | undefined, query: string): boolean {
   const clean = query.trim().toLowerCase();
   if (!clean) return true;
-  const name = (saccoName ?? '').trim().toLowerCase();
-  if (!name) return false;
-  return name.includes(clean);
+  const raw = (saccoName ?? '').trim().toLowerCase();
+  if (!raw) return false;
+  const normalizedName = (normalizeSaccoName(saccoName) ?? '').toLowerCase();
+  const normalizedQuery = (normalizeSaccoName(query) ?? clean).toLowerCase();
+  return raw.includes(clean) || normalizedName.includes(clean) || normalizedName.includes(normalizedQuery);
 }

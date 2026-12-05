@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { suggestedSendingFee, SENDING_METHODS, SACCO_NAMES, BUYER_SACCO_OPTIONS, DELIVERY_SACCO_OPTIONS, PLATFORM_FEE_RATE, computePlatformFee } from './constants';
+import { suggestedSendingFee, normalizeSaccoName, SENDING_METHODS, SACCO_NAMES, BUYER_SACCO_OPTIONS, DELIVERY_SACCO_OPTIONS, PLATFORM_FEE_RATE, computePlatformFee } from './constants';
 
 test('the platform fee is 15% of the total sending fee, rounded to whole shillings', () => {
   assert.equal(PLATFORM_FEE_RATE, 0.15);
@@ -47,7 +47,7 @@ test('PSV-Driver sending fee is paid on delivery', () => {
 test('BUYER_SACCO_OPTIONS and DELIVERY_SACCO_OPTIONS include the 5 moved sending methods and all SACCOs', () => {
   assert.equal(DELIVERY_SACCO_OPTIONS, BUYER_SACCO_OPTIONS);
   assert.ok(BUYER_SACCO_OPTIONS.includes('Pick-up Mtaani'));
-  assert.ok(BUYER_SACCO_OPTIONS.includes('Pick-up Point'));
+  assert.ok(BUYER_SACCO_OPTIONS.includes('Pickup point'));
   assert.ok(BUYER_SACCO_OPTIONS.includes('Door to Door (Within Nairobi)'));
   assert.ok(BUYER_SACCO_OPTIONS.includes('PSV (SACCO)'));
   assert.ok(BUYER_SACCO_OPTIONS.includes('PSV-Driver'));
@@ -55,4 +55,20 @@ test('BUYER_SACCO_OPTIONS and DELIVERY_SACCO_OPTIONS include the 5 moved sending
     assert.ok(BUYER_SACCO_OPTIONS.includes(sacco));
   }
   assert.equal(BUYER_SACCO_OPTIONS.length, 5 + SACCO_NAMES.length);
+});
+
+test('normalizeSaccoName merges known SACCO and pickup point variants', () => {
+  assert.equal(normalizeSaccoName('2NK sacco'), '2NK');
+  assert.equal(normalizeSaccoName('2NK-SACCO'), '2NK');
+  assert.equal(normalizeSaccoName('Bus car'), 'Buscar');
+  assert.equal(normalizeSaccoName('County link'), 'CountyLink');
+  assert.equal(normalizeSaccoName('County Link'), 'CountyLink');
+  assert.equal(normalizeSaccoName('Naekana sacco'), 'Naekana');
+  assert.equal(normalizeSaccoName('Neno Sacco'), 'Neno');
+  assert.equal(normalizeSaccoName('Pata Parcel(PAP Pick-up points)'), 'Pickup point');
+  assert.equal(normalizeSaccoName('Rembo Classic'), 'Remboclassic');
+  assert.equal(normalizeSaccoName('Rembo classic office'), 'Remboclassic');
+  assert.equal(suggestedSendingFee('psv', 'County Link'), 100);
+  assert.equal(suggestedSendingFee('psv', 'Rembo classic office'), 100);
+  assert.equal(suggestedSendingFee('psv', '2NK-SACCO'), 200);
 });

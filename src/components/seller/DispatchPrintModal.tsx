@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Printer, Calendar, Filter, ArrowUpDown } from 'lucide-react';
 import type { Parcel } from '@/types/database';
-import { SACCO_NAMES } from '@/lib/constants';
+import { SACCO_NAMES, normalizeSaccoName } from '@/lib/constants';
 
 interface DispatchPrintModalProps {
   open: boolean;
@@ -39,7 +39,7 @@ export function DispatchPrintModal({
   // Distinct saccos from actual parcels list + known sacco list
   const availableSaccos = useMemo(() => {
     const fromParcels = parcels
-      .map((p) => p.psv_sacco?.trim())
+      .map((p) => normalizeSaccoName(p.psv_sacco))
       .filter((s): s is string => Boolean(s));
     const combined = Array.from(new Set([...fromParcels, ...SACCO_NAMES]));
     return combined.sort((a, b) => a.localeCompare(b));
@@ -84,7 +84,7 @@ export function DispatchPrintModal({
 
       // SACCO filter
       if (selectedSacco !== 'all') {
-        const saccoName = p.psv_sacco?.trim().toLowerCase();
+        const saccoName = normalizeSaccoName(p.psv_sacco)?.toLowerCase();
         if (saccoName !== selectedSacco.toLowerCase()) return false;
       }
 

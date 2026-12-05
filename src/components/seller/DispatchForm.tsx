@@ -7,6 +7,7 @@ import {
   DELIVERY_SACCO_OPTIONS,
   isValidKenyanPhone, 
   suggestedSendingFee,
+  normalizeSaccoName,
   NAIROBI_PICK_POINTS
 } from '@/lib/constants';
 import type { SendingMethod, Destination } from '@/types/database';
@@ -199,7 +200,7 @@ export function DispatchForm({
       setSendingMethod('pickup_mtaani');
       setPsvSacco('');
       setPickPoint('');
-    } else if (trimmed === 'Pick-up Point') {
+    } else if (trimmed === 'Pickup point' || trimmed === 'Pick-up Point') {
       setSendingMethod('pata_parcel');
       setPsvSacco('');
       setPickPoint('');
@@ -377,7 +378,7 @@ export function DispatchForm({
       buyer_phone: cleanPhone,
       destination: isStaff ? (destination.trim() || 'Nairobi') : isPickupPoint ? 'Nairobi' : destination,
       sending_method: isStaff || isPickupPoint ? 'pata_parcel' : sendingMethod,
-      psv_sacco: !isStaff && !isPickupPoint && (sendingMethod === 'psv' || sendingMethod === 'psv_driver') ? (psvSacco || null) : null,
+      psv_sacco: !isStaff && !isPickupPoint && (sendingMethod === 'psv' || sendingMethod === 'psv_driver') ? (normalizeSaccoName(psvSacco) || null) : null,
       pick_point: !isStaff && !isPickupPoint && sendingMethod === 'door_to_door' ? pickPoint.trim() : null,
       package_type: finalPackageType,
       package_description: isBuyer ? (itemDescription.trim() || null) : null,
@@ -404,7 +405,7 @@ export function DispatchForm({
             ...(cleanTiktok ? { tiktok: cleanTiktok } : {}),
             phone: cleanPhone,
             town: isPickupPoint ? 'Nairobi' : destination,
-            deliverySacco: isPickupPoint ? 'Pick-up Point' : deliverySacco.trim(),
+            deliverySacco: isPickupPoint ? 'Pickup point' : deliverySacco.trim(),
             pickPoint: !isPickupPoint && sendingMethod === 'door_to_door' ? pickPoint.trim() : '',
           },
           isBuyer,

@@ -29,7 +29,7 @@ export const BUSINESS_TYPES = [
 // Sending methods
 export const SENDING_METHODS = [
   { value: 'pickup_mtaani', label: 'Pick-up Mtaani' },
-  { value: 'pata_parcel', label: 'Pick-up Point' },
+  { value: 'pata_parcel', label: 'Pickup point' },
   { value: 'door_to_door', label: 'Door to Door (Within Nairobi)' },
   { value: 'psv', label: 'PSV (SACCO)' },
   { value: 'psv_driver', label: 'PSV-Driver' },
@@ -57,15 +57,15 @@ export const SACCO_NAMES = [
   'Enabled',
   'Super Metro',
   'Forward',
-  'County Link',
+  'CountyLink',
   'Kinatwa',
   'South Rift',
   'North Rift',
   'Great Rift',
   'Kam',
   'Makos',
-  'Rembo Classic',
-  'Naekena',
+  'Remboclassic',
+  'Naekana',
   'NNUS',
   'GTC',
   'MTN',
@@ -86,7 +86,7 @@ export const SACCO_NAMES = [
 // Combined options for simplified buyer and seller dispatch forms: sending methods moved into the SACCO list
 export const BUYER_SACCO_OPTIONS = [
   'Pick-up Mtaani',
-  'Pick-up Point',
+  'Pickup point',
   'Door to Door (Within Nairobi)',
   'PSV (SACCO)',
   'PSV-Driver',
@@ -105,12 +105,44 @@ export const METHOD_SENDING_FEES: Record<'pickup_mtaani' | 'pata_parcel' | 'door
 export const SACCO_SENDING_FEES: Record<(typeof SACCO_NAMES)[number], number> = {
   Tulaga: 200, Latema: 100, Nawaku: 100, Lopha: 150, Unique: 200, Luxury: 200, Ketro: 200, Meiso: 200,
   'Ena Coach': 300, Neno: 200, Tahmid: 300, Tawaka: 350, 'Dream Line': 350, Buscar: 300, Kukena: 200,
-  '2NK': 200, '4NT': 200, Enabled: 100, 'Super Metro': 150, Forward: 100, 'County Link': 100, Kinatwa: 200,
-  'South Rift': 300, 'North Rift': 300, 'Great Rift': 300, Kam: 200, Makos: 200, 'Rembo Classic': 100,
-  Naekena: 300, NNUS: 200, GTC: 150, MTN: 200, 'Super Premior': 200, 'Narok Line': 200, 'Molo Line': 300,
+  '2NK': 200, '4NT': 200, Enabled: 100, 'Super Metro': 150, Forward: 100, CountyLink: 100, Kinatwa: 200,
+  'South Rift': 300, 'North Rift': 300, 'Great Rift': 300, Kam: 200, Makos: 200, Remboclassic: 100,
+  Naekana: 300, NNUS: 200, GTC: 150, MTN: 200, 'Super Premior': 200, 'Narok Line': 200, 'Molo Line': 300,
   'Kagumo Travellers': 200, 'Quick Shuttle': 300, 'Maralal Safaris': 300, 'Chania Genesis': 350,
   'Chania cool': 350, Likana: 100, 'Double M': 100, Ganaki: 100, Guardian: 350,
 };
+
+const SACCO_ALIASES: Record<string, string> = {
+  '2nk': '2NK',
+  '2nk sacco': '2NK',
+  '2nk-sacco': '2NK',
+  'bus car': 'Buscar',
+  buscar: 'Buscar',
+  'county link': 'CountyLink',
+  countylink: 'CountyLink',
+  naekana: 'Naekana',
+  'naekana sacco': 'Naekana',
+  naekena: 'Naekana',
+  'naekena sacco': 'Naekana',
+  neno: 'Neno',
+  'neno sacco': 'Neno',
+  'pata parcel(pap pick-up points)': 'Pickup point',
+  'pata parcel (pap pick-up points)': 'Pickup point',
+  'pata parcel (pap points)': 'Pickup point',
+  'pick-up point': 'Pickup point',
+  'pickup point': 'Pickup point',
+  'rembo classic': 'Remboclassic',
+  'rembo classic office': 'Remboclassic',
+  remboclassic: 'Remboclassic',
+};
+
+/** Normalize known SACCO / pickup-point spelling variants to their canonical name. */
+export function normalizeSaccoName(sacco?: string | null): string | null {
+  const trimmed = sacco?.trim();
+  if (!trimmed) return null;
+  const key = trimmed.toLowerCase().replace(/\s+/g, ' ');
+  return SACCO_ALIASES[key] ?? trimmed;
+}
 
 /**
  * The sending fee to prefill: a number in KES, 'on_delivery' for PSV-Driver,
@@ -119,7 +151,8 @@ export const SACCO_SENDING_FEES: Record<(typeof SACCO_NAMES)[number], number> = 
 export function suggestedSendingFee(method: string, sacco?: string | null): number | 'on_delivery' | null {
   if (method === 'psv_driver') return 'on_delivery';
   if (method === 'psv') {
-    const raw = (sacco ?? '').trim().toLowerCase();
+    const normalized = normalizeSaccoName(sacco);
+    const raw = (normalized ?? '').trim().toLowerCase();
     const match = SACCO_NAMES.find((n) => {
       const lower = n.toLowerCase();
       return lower === raw || lower === raw.replace(/^the\s+/, '') || raw === `the ${lower}`;

@@ -1356,7 +1356,7 @@ export function PapDispatchPage() {
                     { type: 'psv_unofficial', label: '1b. PSV Unofficially (Driver Direct - No Receipt)' },
                     { type: 'pickup_mtaani', label: '2. Pick-up Mtaani (Slip Issued)' },
                     { type: 'door_to_door', label: '3. Door to Door (Nairobi Direct)' },
-                    { type: 'pata_parcel', label: '4. PAP Pick-up Point (Town Station)' },
+                    { type: 'pata_parcel', label: '4. Pickup point (Town Station)' },
                   ].map((item) => (
                     <label
                       key={item.type}
@@ -1387,7 +1387,7 @@ export function PapDispatchPage() {
                     id="psv_sacco"
                     value={saccoName}
                     onChange={(e) => setSaccoName(e.target.value)}
-                    placeholder="e.g. 2NK Sacco, Guardian Angel"
+                    placeholder="e.g. 2NK, Guardian"
                     required
                     className="h-9 text-xs"
                   />

@@ -47,7 +47,7 @@ const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
 
 const SENDING_METHOD_LABEL: Record<string, string> = {
   pickup_mtaani: 'Pickup Mtaani',
-  pata_parcel:   'Pata Parcel',
+  pata_parcel:   'Pickup point',
   door_to_door:  'Door to Door',
   psv:           'PSV',
   psv_driver:    'PSV Driver',
