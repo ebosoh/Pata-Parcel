@@ -133,9 +133,15 @@ export function PapDispatchPage() {
     if (isAssistant) {
       setActiveTab('internal');
     } else if (tabParam) {
-      setActiveTab(tabParam);
+      if (tabParam === 'internal' && !isAdmin) {
+        setActiveTab('sorting');
+      } else {
+        setActiveTab(tabParam);
+      }
+    } else if (!isAdmin && activeTab === 'internal') {
+      setActiveTab('sorting');
     }
-  }, [isAssistant, tabParam]);
+  }, [isAssistant, isAdmin, tabParam, activeTab]);
   const [searchQuery, setSearchQuery] = useState('');
   const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
   const [dateFilter, setDateFilter] = useState('');
@@ -653,9 +659,9 @@ export function PapDispatchPage() {
           </div>
         )}
 
-        {/* Tab Switcher — hidden for assistant staff (they only see Internal Pick-up) */}
+        {/* Tab Switcher — hidden for assistant staff (they only see Internal Pick-up); Internal Pick-up tab is admin-only */}
         {!isAssistant && (
-          <div className="grid grid-cols-3 rounded-xl bg-muted p-1 border border-border/60">
+          <div className={`grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} rounded-xl bg-muted p-1 border border-border/60`}>
             <button
               onClick={() => setActiveTab('sorting')}
               className={`py-2 px-1 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
@@ -678,17 +684,19 @@ export function PapDispatchPage() {
               <Truck className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">Active Transit ({transitParcels.length})</span>
             </button>
-            <button
-              onClick={() => setActiveTab('internal')}
-              className={`py-2 px-1 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'internal'
-                  ? 'bg-background text-primary shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Package className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Internal Pick-up ({internalParcels.length})</span>
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setActiveTab('internal')}
+                className={`py-2 px-1 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  activeTab === 'internal'
+                    ? 'bg-background text-primary shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Package className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Internal Pick-up ({internalParcels.length})</span>
+              </button>
+            )}
           </div>
         )}
 
