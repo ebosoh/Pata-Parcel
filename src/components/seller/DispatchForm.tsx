@@ -108,6 +108,8 @@ export function DispatchForm({
 }: DispatchFormProps) {
   const isBuyer = mode === 'buyer';
   const isStaff = mode === 'staff';
+  const [sellerDispatchMode, setSellerDispatchMode] = useState<'standard' | 'pickup_point'>('standard');
+  const isPickupPoint = !isBuyer && !isStaff && sellerDispatchMode === 'pickup_point';
   // Staff Seller Selection State
   const [sellers, setSellers] = useState<StaffSellerOption[]>([]);
   const [loadingSellers, setLoadingSellers] = useState(false);
@@ -229,14 +231,14 @@ export function DispatchForm({
 
   // Auto-populate sending fee based on selected method
   useEffect(() => {
-    if (isStaff) {
+    if (isStaff || isPickupPoint) {
       setSendingFee(STAFF_SENDING_FEE);
     } else if (suggestedFee !== null && suggestedFee !== 'on_delivery') {
       setSendingFee(suggestedFee);
     } else {
       setSendingFee(null);
     }
-  }, [suggestedFee, isStaff]);
+  }, [suggestedFee, isStaff, isPickupPoint]);
   const lastAutoFilledPhoneRef = useRef<string | null>(null);
 
   const applySavedBuyerProfile = (data: SavedBuyerProfile, overwriteExisting = false) => {
@@ -302,8 +304,8 @@ export function DispatchForm({
 
   // Total sending fee as entered by the seller (no multiplication)
   const totalSendingFee = useMemo(
-    () => (payOnDelivery ? 0 : Math.max(0, sendingFee ?? (isStaff ? STAFF_SENDING_FEE : DEFAULT_SENDING_FEE))),
-    [sendingFee, payOnDelivery, isStaff],
+    () => (payOnDelivery && !isPickupPoint ? 0 : Math.max(0, sendingFee ?? (isStaff || isPickupPoint ? STAFF_SENDING_FEE : DEFAULT_SENDING_FEE))),
+    [sendingFee, payOnDelivery, isStaff, isPickupPoint],
   );
 
   // Handle submit
@@ -341,7 +343,7 @@ export function DispatchForm({
       return;
     }
 
-    if (!isStaff) {
+    if (!isStaff && !isPickupPoint) {
       if (!destination) {
         setFormError('Please select a destination town');
         return;
@@ -364,7 +366,7 @@ export function DispatchForm({
 
     // Upload product screenshot if one was captured
     let productImageUrl: string | null = null;
-    if (!isStaff && productImageFile) {
+    if (!isStaff && !isPickupPoint && productImageFile) {
       productImageUrl = await uploadProductImage(productImageFile);
     }
 
@@ -373,10 +375,10 @@ export function DispatchForm({
     const result = await onSubmit({
       buyer_name: finalBuyerName,
       buyer_phone: cleanPhone,
-      destination: isStaff ? (destination.trim() || 'Nairobi') : destination,
-      sending_method: isStaff ? 'pata_parcel' : sendingMethod,
-      psv_sacco: !isStaff && (sendingMethod === 'psv' || sendingMethod === 'psv_driver') ? (psvSacco || null) : null,
-      pick_point: !isStaff && sendingMethod === 'door_to_door' ? pickPoint.trim() : null,
+      destination: isStaff ? (destination.trim() || 'Nairobi') : isPickupPoint ? 'Nairobi' : destination,
+      sending_method: isStaff || isPickupPoint ? 'pata_parcel' : sendingMethod,
+      psv_sacco: !isStaff && !isPickupPoint && (sendingMethod === 'psv' || sendingMethod === 'psv_driver') ? (psvSacco || null) : null,
+      pick_point: !isStaff && !isPickupPoint && sendingMethod === 'door_to_door' ? pickPoint.trim() : null,
       package_type: finalPackageType,
       package_description: isBuyer ? (itemDescription.trim() || null) : null,
       sending_fee: totalSendingFee,
@@ -401,17 +403,17 @@ export function DispatchForm({
             name: buyerName.trim(),
             ...(cleanTiktok ? { tiktok: cleanTiktok } : {}),
             phone: cleanPhone,
-            town: destination,
-            deliverySacco: deliverySacco.trim(),
-            pickPoint: sendingMethod === 'door_to_door' ? pickPoint.trim() : '',
+            town: isPickupPoint ? 'Nairobi' : destination,
+            deliverySacco: isPickupPoint ? 'Pick-up Point' : deliverySacco.trim(),
+            pickPoint: !isPickupPoint && sendingMethod === 'door_to_door' ? pickPoint.trim() : '',
           },
           isBuyer,
         );
       }
       if (!isBuyer) {
         trackSellerCreateDispatch({
-          destination: destination.trim(),
-          sending_method: isStaff ? 'pata_parcel' : sendingMethod,
+          destination: isPickupPoint ? 'Nairobi' : destination.trim(),
+          sending_method: isStaff || isPickupPoint ? 'pata_parcel' : sendingMethod,
           package_type: finalPackageType,
           sending_fee: totalSendingFee,
           goods_amount: null,
@@ -442,6 +444,40 @@ export function DispatchForm({
         <div ref={errorRef} role="alert" className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{formError}</span>
+        </div>
+      )}
+
+      {/* Seller Dispatch Type Switcher */}
+      {!isBuyer && !isStaff && (
+        <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted p-1 border border-border/60">
+          <button
+            type="button"
+            onClick={() => {
+              setSellerDispatchMode('standard');
+              setFormError(null);
+            }}
+            className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              sellerDispatchMode === 'standard'
+                ? 'bg-background text-primary shadow-xs font-bold'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Create Dispatch
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSellerDispatchMode('pickup_point');
+              setFormError(null);
+            }}
+            className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              sellerDispatchMode === 'pickup_point'
+                ? 'bg-background text-primary shadow-xs font-bold'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Pickup Point
+          </button>
         </div>
       )}
 
@@ -577,7 +613,7 @@ export function DispatchForm({
 
         <div className="space-y-2">
           <Label htmlFor="buyer_name" className="text-xs font-medium">
-            {isBuyer ? 'Receiver Name *' : 'Name *'}
+            {isBuyer ? 'Receiver Name *' : isPickupPoint ? 'Name of Buyer *' : 'Name *'}
           </Label>
           <Input
             id="buyer_name"
@@ -591,7 +627,7 @@ export function DispatchForm({
 
         <div className="space-y-2">
           <Label htmlFor="buyer_phone" className="text-xs font-medium">
-            {isBuyer ? 'Receiver Number *' : 'Mpesa Number *'}
+            {isBuyer ? 'Receiver Number *' : isPickupPoint ? 'Phone Number *' : 'Mpesa Number *'}
           </Label>
           <div className="relative">
             <Input
@@ -608,7 +644,7 @@ export function DispatchForm({
       </div>
 
       {/* 2. Destination & Sending Method */}
-      {!isStaff && (
+      {!isStaff && !isPickupPoint && (
         <div className="space-y-3 rounded-xl border border-border/90 bg-card p-4 shadow-md">
           <div className="space-y-2">
             <Label htmlFor="destination" className="text-xs font-medium">
@@ -676,8 +712,8 @@ export function DispatchForm({
         </div>
       )}
 
-      {/* 3. Package & Pricing (hidden for staff since sending fee is auto-filled) */}
-      {!isStaff && (
+      {/* 3. Package & Pricing (hidden for staff and seller Pickup Point) */}
+      {!isStaff && !isPickupPoint && (
         <div className="space-y-3 rounded-xl border border-border/90 bg-card p-4 shadow-md">
           <div className="space-y-2">
             <Label className="text-xs font-medium">
