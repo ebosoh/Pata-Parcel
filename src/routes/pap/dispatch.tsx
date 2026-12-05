@@ -483,7 +483,7 @@ export function PapDispatchPage() {
             <Button
               asChild
               size="sm"
-              className="h-8 px-3 font-semibold text-xs bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1.5"
+              className="h-8 px-3 font-semibold text-xs bg-primary text-primary-foreground shadow hover:bg-primary/90 inline-flex items-center gap-1.5"
             >
               <Link to="/pap/queue" aria-label="Back to Queue">
                 <ArrowLeft className="h-4 w-4" />
