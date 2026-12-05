@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { saveDispatchDriver } from '@/lib/drivers';
-import { notifyReceiptsChanged, watchForStaleReceipts } from '@/lib/receiptEvents';
 import { notifyPendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import type { Parcel, ParcelTracking, ParcelReceipt, TrackingStatus, Destination } from '@/types/database';
 import type { CreateParcelInput } from '@/hooks/useParcels';
@@ -127,8 +126,6 @@ export function usePapOperations(staffUserId?: string | null) {
       }));
 
       setParcels(combined);
-      // Let counters elsewhere on the screen (pending-receipts banner) refresh at once
-      notifyReceiptsChanged();
     } catch (err: any) {
       if (!silent) setError(err?.message || 'Failed to fetch operations parcels');
     } finally {
@@ -142,7 +139,7 @@ export function usePapOperations(staffUserId?: string | null) {
     fetchParcels();
     fetchReceipts();
 
-    // Live updates and the safety-net refresh share one debounced silent reload
+    // Debounce live updates without flashing a loading spinner.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refreshQuietly = () => {
       if (timer) clearTimeout(timer);
@@ -159,11 +156,8 @@ export function usePapOperations(staffUserId?: string | null) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'parcels' }, refreshQuietly)
       .subscribe();
 
-    const stopWatching = watchForStaleReceipts(refreshQuietly);
-
     return () => {
       if (timer) clearTimeout(timer);
-      stopWatching();
       supabase.removeChannel(channel);
     };
   }, [staffUserId, fetchDestinations, fetchParcels, fetchReceipts]);

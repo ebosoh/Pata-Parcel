@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { onReceiptsChanged, watchForStaleReceipts } from '@/lib/receiptEvents';
 import { subscribePendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import { Button } from '@/components/ui/button';
 
@@ -44,15 +43,11 @@ export function PendingReceiptsBanner() {
       // and subscribing to an unpublished table makes the whole channel fail.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'parcels' }, refresh)
       .subscribe();
-    const stopListening = onReceiptsChanged(refresh);
     const stopPendingListening = subscribePendingReceiptsChanged(refresh);
-    const stopWatching = watchForStaleReceipts(refresh);
 
     return () => {
       if (timer) clearTimeout(timer);
-      stopListening();
       stopPendingListening();
-      stopWatching();
       supabase.removeChannel(ch);
     };
   }, [load]);
