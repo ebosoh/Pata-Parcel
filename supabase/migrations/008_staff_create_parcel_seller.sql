@@ -53,7 +53,7 @@ BEGIN
     btrim(COALESCE(_input->>'buyer_name', '')),
     btrim(COALESCE(_input->>'buyer_phone', '')),
     COALESCE(NULLIF(btrim(_input->>'destination'), ''), 'Nairobi'),
-    COALESCE(NULLIF(btrim(_input->>'sending_method'), ''), 'pata_parcel')::public.sending_method,
+    COALESCE(NULLIF(btrim(_input->>'sending_method'), ''), 'pata_parcel'),
     NULLIF(btrim(_input->>'psv_sacco'), ''),
     NULLIF(btrim(_input->>'pick_point'), ''),
     COALESCE(NULLIF(btrim(_input->>'package_type'), ''), 'Parcel'),
