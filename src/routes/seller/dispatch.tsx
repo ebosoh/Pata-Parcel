@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
+import { supabase } from '@/lib/supabase';
+import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { useAuth } from '@/hooks/useAuth';
 import { useParcels } from '@/hooks/useParcels';
@@ -8,7 +10,18 @@ import { SellerDispatchesTable } from '@/components/seller/SellerDispatchesTable
 import { DispatchForm } from '@/components/seller/DispatchForm';
 import { DispatchPrintModal } from '@/components/seller/DispatchPrintModal';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { 
   Dialog, 
   DialogContent, 
@@ -29,7 +42,9 @@ import {
   ArrowRight,
   Printer,
   LayoutGrid,
-  Table2
+  Table2,
+  Send,
+  Loader2
 } from 'lucide-react';
 import type { TrackingStatus } from '@/types/database';
 
@@ -65,6 +80,9 @@ function SellerDispatchPage() {
   // UI state
   const [activeTab, setActiveTab] = useState<'pending' | 'dispatched'>('dispatched');
   const [hasUserSelectedTab, setHasUserSelectedTab] = useState(false);
+  const [selectedPendingIds, setSelectedPendingIds] = useState<string[]>([]);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkDispatching, setBulkDispatching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
@@ -145,6 +163,60 @@ function SellerDispatchPage() {
       return true;
     });
   }, [parcels, activeTab, selectedStatus, searchQuery]);
+
+  // Keep selectedPendingIds in sync with visible pending parcels
+  useEffect(() => {
+    if (activeTab !== 'pending') {
+      setSelectedPendingIds([]);
+      return;
+    }
+    const validIds = new Set(filteredParcels.map((p) => p.id));
+    setSelectedPendingIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [activeTab, filteredParcels]);
+
+  const handleToggleSelectPending = (id: string) => {
+    setSelectedPendingIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleToggleSelectAllPending = () => {
+    if (selectedPendingIds.length === filteredParcels.length && filteredParcels.length > 0) {
+      setSelectedPendingIds([]);
+    } else {
+      setSelectedPendingIds(filteredParcels.map((p) => p.id));
+    }
+  };
+
+  const bulkTargetParcels = useMemo(() => {
+    if (activeTab !== 'pending') return [];
+    return selectedPendingIds.length > 0
+      ? filteredParcels.filter((p) => selectedPendingIds.includes(p.id))
+      : filteredParcels;
+  }, [activeTab, filteredParcels, selectedPendingIds]);
+
+  const handleConfirmBulkDispatch = async () => {
+    if (bulkTargetParcels.length === 0) return;
+    setBulkDispatching(true);
+    const results = await Promise.all(
+      bulkTargetParcels.map((p) =>
+        supabase.rpc('seller_verify_and_dispatch', { _parcel_id: p.id }),
+      ),
+    );
+    setBulkDispatching(false);
+    setBulkConfirmOpen(false);
+
+    const failed = results.filter((r) => r.error);
+    const succeededCount = results.length - failed.length;
+    if (succeededCount > 0) {
+      toast.success(`${succeededCount} parcel${succeededCount === 1 ? '' : 's'} dispatched to Pata Parcel`);
+      setSelectedPendingIds([]);
+      await refetch();
+    }
+    if (failed.length > 0) {
+      toast.error(failed[0]?.error?.message || `Failed to dispatch ${failed.length} parcel(s)`);
+    }
+  };
 
   const isProfileComplete = !!(profile?.business_name && profile?.owner_name && profile?.phone);
 
@@ -386,6 +458,46 @@ function SellerDispatchPage() {
           </div>
         )}
 
+        {/* Bulk Selection & Dispatch Bar (Pending tab) */}
+        {activeTab === 'pending' && !parcelsLoading && filteredParcels.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-card p-2.5 rounded-xl border border-border/80">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="seller-pending-select-all"
+                checked={
+                  selectedPendingIds.length === filteredParcels.length && filteredParcels.length > 0
+                    ? true
+                    : selectedPendingIds.length > 0
+                      ? 'indeterminate'
+                      : false
+                }
+                onCheckedChange={handleToggleSelectAllPending}
+              />
+              <label htmlFor="seller-pending-select-all" className="text-xs font-semibold cursor-pointer">
+                {selectedPendingIds.length > 0 ? `${selectedPendingIds.length} Selected` : 'Select All'}
+              </label>
+            </div>
+
+            <Button
+              size="sm"
+              onClick={() => setBulkConfirmOpen(true)}
+              disabled={bulkDispatching}
+              className="h-8 font-bold bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              {bulkDispatching ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {selectedPendingIds.length > 0 && selectedPendingIds.length < filteredParcels.length
+                  ? `Dispatch Selected (${selectedPendingIds.length})`
+                  : `Dispatch All (${selectedPendingIds.length > 0 ? selectedPendingIds.length : filteredParcels.length})`}
+              </span>
+            </Button>
+          </div>
+        )}
+
         {/* Parcel List */}
         {parcelsLoading && parcels.length === 0 ? (
           <div className="space-y-3">
@@ -430,14 +542,53 @@ function SellerDispatchPage() {
             )}
           </div>
         ) : viewMode === 'table' ? (
-          <SellerDispatchesTable parcels={filteredParcels} onChanged={refetch} />
+          <SellerDispatchesTable
+            parcels={filteredParcels}
+            onChanged={refetch}
+            selectedIds={activeTab === 'pending' ? selectedPendingIds : undefined}
+            onToggleSelect={activeTab === 'pending' ? handleToggleSelectPending : undefined}
+            onToggleSelectAll={activeTab === 'pending' ? handleToggleSelectAllPending : undefined}
+          />
         ) : (
           <div className="space-y-3">
             {filteredParcels.map((parcel) => (
-              <ParcelCard key={parcel.id} parcel={parcel} onChanged={refetch} />
+              <ParcelCard
+                key={parcel.id}
+                parcel={parcel}
+                onChanged={refetch}
+                selected={activeTab === 'pending' ? selectedPendingIds.includes(parcel.id) : undefined}
+                onToggleSelect={activeTab === 'pending' ? () => handleToggleSelectPending(parcel.id) : undefined}
+              />
             ))}
           </div>
         )}
+
+        {/* Bulk Dispatch Confirmation */}
+        <AlertDialog open={bulkConfirmOpen} onOpenChange={(o) => { if (!o && !bulkDispatching) setBulkConfirmOpen(false); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Dispatch {bulkTargetParcels.length} parcel{bulkTargetParcels.length === 1 ? '' : 's'} to Pata Parcel?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                This will mark {bulkTargetParcels.length === 1 ? 'this order' : `these ${bulkTargetParcels.length} orders`} as verified and dispatch {bulkTargetParcels.length === 1 ? 'it' : 'them'} to the Pata Parcel incoming queue.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={bulkDispatching}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={bulkDispatching}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void handleConfirmBulkDispatch();
+                }}
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                {bulkDispatching ? 'Dispatching...' : `Yes, Dispatch ${bulkTargetParcels.length}`}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Offline Sorting & Print Manifest Modal */}
         <DispatchPrintModal

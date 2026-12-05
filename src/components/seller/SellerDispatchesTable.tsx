@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { TrackingProgressBar } from './TrackingProgressBar';
 import { StorageImage } from '@/components/shared/StorageImage';
 import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
@@ -47,6 +48,9 @@ import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
 interface SellerDispatchesTableProps {
   parcels: Parcel[];
   onChanged?: () => void;
+  selectedIds?: string[] | undefined;
+  onToggleSelect?: ((id: string) => void) | undefined;
+  onToggleSelectAll?: (() => void) | undefined;
 }
 
 function getMethodLabel(method: SendingMethod, sacco?: string | null): string {
@@ -112,11 +116,21 @@ function getStatusBadge(status: string) {
   }
 }
 
-export function SellerDispatchesTable({ parcels, onChanged }: SellerDispatchesTableProps) {
+export function SellerDispatchesTable({
+  parcels,
+  onChanged,
+  selectedIds = [],
+  onToggleSelect,
+  onToggleSelectAll,
+}: SellerDispatchesTableProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmParcel, setConfirmParcel] = useState<Parcel | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const pagination = usePagination(parcels);
+
+  const showSelection = !!onToggleSelect && !!onToggleSelectAll;
+  const allSelected = showSelection && parcels.length > 0 && parcels.every((p) => selectedIds.includes(p.id));
+  const someSelected = showSelection && parcels.some((p) => selectedIds.includes(p.id)) && !allSelected;
 
   const toggleExpand = (id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -157,6 +171,15 @@ export function SellerDispatchesTable({ parcels, onChanged }: SellerDispatchesTa
         <Table className="text-xs">
           <TableHeader className="bg-muted/40">
             <TableRow>
+              {showSelection && (
+                <TableHead className="w-10 px-3 text-center">
+                  <Checkbox
+                    checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                    onCheckedChange={onToggleSelectAll}
+                    aria-label="Select all parcels"
+                  />
+                </TableHead>
+              )}
               <TableHead className="w-10 px-2 text-center"></TableHead>
               <TableHead className="font-bold text-foreground">Ref / Tracking</TableHead>
               <TableHead className="font-bold text-foreground">Date</TableHead>
@@ -169,6 +192,7 @@ export function SellerDispatchesTable({ parcels, onChanged }: SellerDispatchesTa
           </TableHeader>
           <TableBody className="divide-y divide-border/60">
             {pagination.paginatedItems.map((parcel) => {
+              const isSelected = showSelection && selectedIds.includes(parcel.id);
               const isExpanded = expandedId === parcel.id;
               const awaiting = parcel.tracking_status === 'awaiting_verification';
               const goodsPaid = parcel.goods_paid === true;
@@ -199,9 +223,18 @@ export function SellerDispatchesTable({ parcels, onChanged }: SellerDispatchesTa
                 <Fragment key={parcel.id}>
                   <TableRow
                     className={`transition-colors hover:bg-muted/40 ${
-                      isExpanded ? 'bg-muted/20' : ''
+                      isSelected ? 'bg-secondary/10' : isExpanded ? 'bg-muted/20' : ''
                     }`}
                   >
+                    {showSelection && (
+                      <TableCell className="w-10 px-3 text-center">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => onToggleSelect?.(parcel.id)}
+                          aria-label={`Select ${parcel.reference_number || 'parcel'}`}
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="w-10 px-2 text-center">
                       <Button
                         variant="ghost"
@@ -309,7 +342,7 @@ export function SellerDispatchesTable({ parcels, onChanged }: SellerDispatchesTa
                   {/* Expanded Row Detail Drawer */}
                   {isExpanded && (
                     <TableRow className="bg-muted/10 border-b border-border/80">
-                      <TableCell colSpan={8} className="p-3 pl-12 pr-6">
+                      <TableCell colSpan={showSelection ? 9 : 8} className="p-3 pl-12 pr-6">
                         <div className="space-y-3 bg-card p-3 rounded-lg border border-border/60">
                           {/* Tracking Progress */}
                           <div className="border-b border-border/50 pb-2.5">

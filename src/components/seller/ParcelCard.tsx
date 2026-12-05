@@ -7,6 +7,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { TrackingProgressBar } from './TrackingProgressBar';
 import { PLATFORM_FEE_RATE } from '@/lib/constants';
 import { 
@@ -29,6 +30,8 @@ interface ParcelCardProps {
   parcel: Parcel;
   /** Called after the seller changes a payment status or dispatches. */
   onChanged?: () => void;
+  selected?: boolean | undefined;
+  onToggleSelect?: (() => void) | undefined;
 }
 
 function getMethodLabel(method: SendingMethod, sacco?: string | null): string {
@@ -52,7 +55,7 @@ const PAID_PILL = 'bg-emerald-600 text-white border-emerald-700';
 const NOT_PAID_PILL = 'bg-red-600 text-white border-red-700';
 const ON_DELIVERY_PILL = 'bg-amber-300 text-amber-950 border-amber-400';
 
-export function ParcelCard({ parcel, onChanged }: ParcelCardProps) {
+export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: ParcelCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -102,10 +105,17 @@ export function ParcelCard({ parcel, onChanged }: ParcelCardProps) {
   const totalExpectedPayment = goodsVal + sendingFeeVal;
 
   return (
-    <Card className="overflow-hidden border border-border/80 bg-card shadow-sm hover:shadow-md transition-shadow">
+    <Card className={`overflow-hidden border bg-card shadow-sm hover:shadow-md transition-shadow ${selected ? 'border-primary/70 ring-1 ring-primary/30' : 'border-border/80'}`}>
       {/* Top Header */}
       <div className="flex items-center justify-between border-b border-border/50 bg-muted/30 px-4 py-2.5">
         <div className="flex items-center gap-2">
+          {onToggleSelect && (
+            <Checkbox
+              checked={!!selected}
+              onCheckedChange={onToggleSelect}
+              aria-label={`Select ${parcel.reference_number || 'parcel'}`}
+            />
+          )}
           <span className="font-mono text-xs font-bold text-primary">
             {parcel.reference_number || 'PAP-PENDING'}
           </span>
