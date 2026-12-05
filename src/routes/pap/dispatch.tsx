@@ -1,5 +1,5 @@
 import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
-import { isInternalPickup } from '@/lib/internalPickup';
+import { isInternalPickup, buildInternalPickupWhatsAppMessage } from '@/lib/internalPickup';
 import { PapDispatchTable } from '@/components/pap/PapDispatchTable';
 import { StorageImage } from '@/components/shared/StorageImage';
 import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
@@ -1015,6 +1015,10 @@ export function PapDispatchPage() {
                             >
                               <WhatsAppLink
                                 phone={parcel.buyer_phone}
+                                text={buildInternalPickupWhatsAppMessage(
+                                  parcel.reference_number,
+                                  parcel.seller?.business_name || parcel.seller?.owner_name,
+                                )}
                                 title="Chat with buyer on WhatsApp"
                                 aria-label={`WhatsApp ${parcel.buyer_name}`}
                               >
@@ -1160,6 +1164,10 @@ export function PapDispatchPage() {
                       >
                         <WhatsAppLink
                           phone={parcel.buyer_phone}
+                          text={buildInternalPickupWhatsAppMessage(
+                            parcel.reference_number,
+                            parcel.seller?.business_name || parcel.seller?.owner_name,
+                          )}
                           title="Chat with buyer on WhatsApp"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />

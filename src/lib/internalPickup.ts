@@ -28,3 +28,27 @@ export function formatStay(createdAt: string, now: Date = new Date()): string {
   const hrs = Math.floor((stayMs % DAY_MS) / HOUR_MS);
   return `${days} day${days === 1 ? '' : 's'}${hrs ? ` ${hrs} hr${hrs === 1 ? '' : 's'}` : ''}`;
 }
+
+export function extractRefSellerName(referenceNumber?: string | null, fallback?: string | null): string {
+  const trimmed = referenceNumber?.trim();
+  if (trimmed) {
+    const firstPart = trimmed.split('-')[0]?.trim();
+    if (firstPart) return firstPart;
+  }
+  return fallback?.trim() || 'your seller';
+}
+
+export function buildInternalPickupWhatsAppMessage(
+  referenceNumber?: string | null,
+  sellerFallback?: string | null,
+): string {
+  const name = extractRefSellerName(referenceNumber, sellerFallback);
+  return [
+    'Hi,',
+    `Your parcel from ${name} is ready for pickup!`,
+    '💰 Collection Fee: KSh 50 (within 3 days)',
+    '🔴 Late collection attract extra storage charges of KSh 100 AND ABOVE.',
+    '📍 Location: Odeon, Anna’s Arcade, 1st Floor, Room 25C => Opposite Shell Petrol station( Latema & Taveta Road junction)',
+    '🕒 Hours: Mon–Sat, 8:00 AM – 7:00 PM.',
+  ].join('\n');
+}
