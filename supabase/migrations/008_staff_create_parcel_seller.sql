@@ -89,6 +89,15 @@ BEGIN
   )
   RETURNING * INTO v_parcel;
 
+  -- Ensure custom seller Ref # is preserved if the BEFORE INSERT trigger unconditionally
+  -- overwrote NEW.reference_number using seller_id (the assistant's profile).
+  IF v_custom_ref IS NOT NULL AND v_parcel.reference_number IS DISTINCT FROM v_custom_ref THEN
+    UPDATE public.parcels
+    SET reference_number = v_custom_ref
+    WHERE id = v_parcel.id
+    RETURNING * INTO v_parcel;
+  END IF;
+
   INSERT INTO public.parcel_tracking (parcel_id, status, updated_by, notes)
   VALUES (
     v_parcel.id,
