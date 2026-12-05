@@ -467,6 +467,33 @@ export function usePapOperations(staffUserId?: string | null) {
     }
 
     try {
+      const { seller_id: selectedSellerId, ...restInput } = input;
+
+      // Prefer staff_create_parcel so the DB BEFORE INSERT trigger uses the selected seller's
+      // profile to generate reference_number (e.g. ReginahWangui-000522).
+      if (selectedSellerId) {
+        const { data: staffData, error: staffErr } = await supabase.rpc('staff_create_parcel', {
+          _seller_id: selectedSellerId,
+          _input: restInput as any,
+        });
+
+        if (!staffErr && staffData && typeof staffData === 'object' && !Array.isArray(staffData)) {
+          if (typeof (staffData as any)['error'] === 'string') {
+            return { data: null, error: new Error((staffData as any)['error']) };
+          }
+          const parcel = (staffData as any)['parcel'] as Parcel;
+          if (parcel && typeof parcel === 'object' && !Array.isArray(parcel)) {
+            await fetchParcels();
+            return { data: parcel, error: null };
+          }
+        }
+
+        // Only fall back to seller_create_parcel if staff_create_parcel RPC is not yet deployed
+        if (staffErr && staffErr.code !== 'PGRST202' && !staffErr.message?.includes('staff_create_parcel')) {
+          return { data: null, error: staffErr };
+        }
+      }
+
       const { data, error: insertErr } = await supabase.rpc('seller_create_parcel', {
         _input: { ...input, order_source: 'staff' },
       });

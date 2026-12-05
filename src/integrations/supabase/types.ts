@@ -567,6 +567,7 @@ export type Database = {
         Returns: boolean
       }
       seller_create_parcel: { Args: { _input: Json }; Returns: Json }
+      staff_create_parcel: { Args: { _seller_id: string; _input: Json }; Returns: Json }
       seller_set_parcel_payment: {
         Args: { _fee_status: string; _goods_paid: boolean; _parcel_id: string }
         Returns: undefined

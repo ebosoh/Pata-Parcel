@@ -11,7 +11,7 @@ import {
 } from '@/lib/constants';
 import type { SendingMethod, Destination } from '@/types/database';
 import type { CreateParcelInput } from '@/hooks/useParcels';
-import { Send, Loader2, Calculator, AlertCircle, FileText } from 'lucide-react';
+import { Send, Loader2, AlertCircle, FileText, Store, Search } from 'lucide-react';
 import { STAFF_SENDING_FEE } from '@/lib/internalPickup';
 import { DestinationCombobox } from '@/components/seller/DestinationCombobox';
 import { trackSellerCreateDispatch } from '@/lib/analytics';
@@ -85,6 +85,13 @@ interface DispatchFormProps {
   hideSendingFee?: boolean;
 }
 
+interface StaffSellerOption {
+  id: string;
+  business_name: string | null;
+  owner_name: string | null;
+  phone: string | null;
+}
+
 export function DispatchForm({
   destinations,
   onSubmit,
@@ -96,6 +103,46 @@ export function DispatchForm({
 }: DispatchFormProps) {
   const isBuyer = mode === 'buyer';
   const isStaff = mode === 'staff';
+  // Staff Seller Selection State
+  const [sellers, setSellers] = useState<StaffSellerOption[]>([]);
+  const [loadingSellers, setLoadingSellers] = useState(false);
+  const [sellerSearch, setSellerSearch] = useState('');
+  const [selectedSellerId, setSelectedSellerId] = useState('');
+
+  useEffect(() => {
+    if (!isStaff) return;
+    let cancelled = false;
+    setLoadingSellers(true);
+    supabase
+      .from('profiles')
+      .select('id, business_name, owner_name, phone')
+      .eq('role', 'seller')
+      .order('business_name', { ascending: true })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.error('Failed to load sellers:', error);
+        } else {
+          setSellers((data || []) as StaffSellerOption[]);
+        }
+        setLoadingSellers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isStaff]);
+
+  const filteredSellers = useMemo(() => {
+    const q = sellerSearch.trim().toLowerCase();
+    if (!q) return sellers;
+    return sellers.filter((s) => {
+      const biz = s.business_name?.toLowerCase() ?? '';
+      const owner = s.owner_name?.toLowerCase() ?? '';
+      const phone = s.phone?.toLowerCase() ?? '';
+      return biz.includes(q) || owner.includes(q) || phone.includes(q);
+    });
+  }, [sellers, sellerSearch]);
+
   // Form State
   const [buyerTiktok, setBuyerTiktok] = useState('');
   const [buyerName, setBuyerName] = useState('');
@@ -259,6 +306,11 @@ export function DispatchForm({
     setFormError(null);
 
     // Validations
+    if (isStaff && !selectedSellerId) {
+      setFormError('Please select the seller for this dispatch');
+      return;
+    }
+
     const cleanTiktok = !isBuyer ? '' : buyerTiktok.trim().replace(/^@+/, '');
     if (isBuyer && !cleanTiktok) {
       setFormError('Please enter your TikTok name');
@@ -318,6 +370,7 @@ export function DispatchForm({
       goods_amount: null,
       payment_code: null,
       product_image_url: productImageUrl,
+      ...(isStaff ? { seller_id: selectedSellerId } : {}),
     });
 
     setLoading(false);
@@ -349,6 +402,8 @@ export function DispatchForm({
       }
       lastAutoFilledPhoneRef.current = null;
       // Reset form
+      setSelectedSellerId('');
+      setSellerSearch('');
       setBuyerTiktok('');
       setBuyerName('');
       setBuyerPhone('');
@@ -372,11 +427,55 @@ export function DispatchForm({
         </div>
       )}
 
-      {/* 1. Buyer Information */}
+      {/* 1. Seller Selection (Staff only) */}
+      {isStaff && (
+        <div className="space-y-2.5 rounded-xl border border-border/90 bg-card p-4 shadow-md">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+            <Store className="h-3.5 w-3.5" />
+            1. Select Seller *
+          </h3>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search seller business or owner name..."
+              value={sellerSearch}
+              onChange={(e) => setSellerSearch(e.target.value)}
+              className="h-9 pl-8 text-xs"
+            />
+          </div>
+          <select
+            id="staff_seller_select"
+            aria-label="Select Seller"
+            value={selectedSellerId}
+            onChange={(e) => setSelectedSellerId(e.target.value)}
+            required
+            disabled={loadingSellers}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+          >
+            <option value="">
+              {loadingSellers ? 'Loading sellers...' : '-- Choose Seller --'}
+            </option>
+            {filteredSellers.map((s) => {
+              const label =
+                s.business_name && s.owner_name
+                  ? `${s.business_name} / ${s.owner_name}`
+                  : s.business_name || s.owner_name || 'Online Seller';
+              return (
+                <option key={s.id} value={s.id}>
+                  {label}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
+
+      {/* Buyer Information */}
       <div className="space-y-3 rounded-xl border border-border/90 bg-card p-4 shadow-md">
         {isStaff && (
           <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
-            1. Buyer Details
+            2. Buyer Details
           </h3>
         )}
 
@@ -502,34 +601,26 @@ export function DispatchForm({
         </div>
       )}
 
-      {/* 3. Package & Pricing */}
-      {(!isStaff || !hideSendingFee) && (
+      {/* 3. Package & Pricing (hidden for staff since sending fee is auto-filled) */}
+      {!isStaff && (
         <div className="space-y-3 rounded-xl border border-border/90 bg-card p-4 shadow-md">
-          {isStaff && (
-            <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
-              2. Sending Fee
-            </h3>
-          )}
-
-          {!isStaff && (
-            <div className="space-y-2">
-              <Label className="text-xs font-medium">
-                Screenshot (Optional)
-              </Label>
-              <ProductScanner
-                file={productImageFile}
-                previewUrl={productImagePreview}
-                galleryLabel={isBuyer ? 'Import Photo' : 'From Gallery'}
-                onChange={(file, url) => {
-                  if (productImagePreview && productImagePreview !== url) {
-                    URL.revokeObjectURL(productImagePreview);
-                  }
-                  setProductImageFile(file);
-                  setProductImagePreview(url);
-                }}
-              />
-            </div>
-          )}
+          <div className="space-y-2">
+            <Label className="text-xs font-medium">
+              Screenshot (Optional)
+            </Label>
+            <ProductScanner
+              file={productImageFile}
+              previewUrl={productImagePreview}
+              galleryLabel={isBuyer ? 'Import Photo' : 'From Gallery'}
+              onChange={(file, url) => {
+                if (productImagePreview && productImagePreview !== url) {
+                  URL.revokeObjectURL(productImagePreview);
+                }
+                setProductImageFile(file);
+                setProductImagePreview(url);
+              }}
+            />
+          </div>
 
           {/* Item(s) Description — for live TikTok viewers who can't screenshot */}
           {isBuyer && (
@@ -552,44 +643,6 @@ export function DispatchForm({
               </p>
             </div>
           )}
-
-          {isStaff && (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="sending_fee" className="text-xs font-medium">
-                  Sending Fee (KES) *
-                </Label>
-                <Input
-                  id="sending_fee"
-                  type="number"
-                  min="0"
-                  step="10"
-                  inputMode="numeric"
-                  placeholder={String(STAFF_SENDING_FEE)}
-                  value={sendingFee ?? ''}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    setSendingFee(raw === '' ? null : Math.max(0, parseInt(raw) || 0));
-                  }}
-                  className="h-10 text-sm"
-                />
-              </div>
-
-              {/* Auto Calculation Banner */}
-              <div className="rounded-lg bg-secondary/30 p-3 border border-secondary">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs text-foreground font-semibold">
-                    <Calculator className="h-4 w-4 text-primary" />
-                    <span>Total Sending Fee:</span>
-                  </div>
-                  <span className="text-base font-extrabold text-primary">
-                    {`KES ${totalSendingFee}`}
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-
         </div>
       )}
 

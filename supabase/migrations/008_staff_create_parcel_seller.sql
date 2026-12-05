@@ -1,0 +1,80 @@
+-- Allow PAP staff and admins to create a dispatch parcel on behalf of a selected seller
+-- so the parcels BEFORE INSERT trigger generates the seller-scoped reference_number
+-- (e.g. ReginahWangui-000522) and records order_source = 'staff'.
+
+CREATE OR REPLACE FUNCTION public.staff_create_parcel(
+  _seller_id uuid,
+  _input jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_parcel public.parcels%ROWTYPE;
+BEGIN
+  IF v_caller IS NULL OR NOT public.is_staff_or_admin(v_caller) THEN
+    RETURN jsonb_build_object('error', 'Only PAP staff or admins can create staff dispatches');
+  END IF;
+
+  IF _seller_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.profiles WHERE id = _seller_id AND role = 'seller'
+  ) THEN
+    RETURN jsonb_build_object('error', 'Please select a valid seller');
+  END IF;
+
+  INSERT INTO public.parcels (
+    seller_id,
+    buyer_name,
+    buyer_phone,
+    destination,
+    sending_method,
+    psv_sacco,
+    pick_point,
+    package_type,
+    package_description,
+    num_packages,
+    total_sending_fee,
+    goods_amount,
+    payment_code,
+    product_image_url,
+    payment_status,
+    tracking_status,
+    order_source
+  )
+  VALUES (
+    _seller_id,
+    btrim(COALESCE(_input->>'buyer_name', '')),
+    btrim(COALESCE(_input->>'buyer_phone', '')),
+    COALESCE(NULLIF(btrim(_input->>'destination'), ''), 'Nairobi'),
+    COALESCE(NULLIF(btrim(_input->>'sending_method'), ''), 'pata_parcel')::public.sending_method,
+    NULLIF(btrim(_input->>'psv_sacco'), ''),
+    NULLIF(btrim(_input->>'pick_point'), ''),
+    COALESCE(NULLIF(btrim(_input->>'package_type'), ''), 'Parcel'),
+    NULLIF(btrim(_input->>'package_description'), ''),
+    1,
+    COALESCE((_input->>'sending_fee')::numeric, 0),
+    NULLIF(_input->>'goods_amount', '')::numeric,
+    NULLIF(btrim(_input->>'payment_code'), ''),
+    NULLIF(btrim(_input->>'product_image_url'), ''),
+    'paid',
+    'sorting',
+    'staff'
+  )
+  RETURNING * INTO v_parcel;
+
+  INSERT INTO public.parcel_tracking (parcel_id, status, updated_by, notes)
+  VALUES (
+    v_parcel.id,
+    'sorting',
+    v_caller,
+    'Dispatch created directly by PAP staff and received into sorting hub'
+  );
+
+  RETURN jsonb_build_object('parcel', to_jsonb(v_parcel));
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.staff_create_parcel(uuid, jsonb) TO authenticated;
