@@ -63,6 +63,8 @@ function SellerDispatchPage() {
   } = useParcels(user?.id);
 
   // UI state
+  const [activeTab, setActiveTab] = useState<'pending' | 'dispatched'>('dispatched');
+  const [hasUserSelectedTab, setHasUserSelectedTab] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
@@ -99,18 +101,37 @@ function SellerDispatchPage() {
   const stats = useMemo(() => {
     const total = parcels.length;
     const awaiting = parcels.filter(p => p.tracking_status === 'awaiting_verification').length;
+    const dispatched = total - awaiting;
     const sorting = parcels.filter(p => p.tracking_status === 'sorting').length;
     const onTransit = parcels.filter(p => p.tracking_status === 'on_transit').length;
     const delivered = parcels.filter(p => p.tracking_status === 'delivered').length;
-    return { total, awaiting, sorting, onTransit, delivered };
+    return { total, awaiting, dispatched, sorting, onTransit, delivered };
   }, [parcels]);
+
+  // Default to Pending tab on initial load if there are orders awaiting verification/dispatch
+  useEffect(() => {
+    if (!parcelsLoading && !hasUserSelectedTab) {
+      setActiveTab(stats.awaiting > 0 ? 'pending' : 'dispatched');
+    }
+  }, [parcelsLoading, hasUserSelectedTab, stats.awaiting]);
+
+  const handleSelectTab = (tab: 'pending' | 'dispatched') => {
+    setHasUserSelectedTab(true);
+    setActiveTab(tab);
+  };
 
   // Filtered parcels
   const filteredParcels = useMemo(() => {
     return parcels.filter((p) => {
-      // Status filter
-      if (selectedStatus !== 'all' && p.tracking_status !== selectedStatus) {
+      const isPending = p.tracking_status === 'awaiting_verification';
+      if (activeTab === 'pending' && !isPending) {
         return false;
+      }
+      if (activeTab === 'dispatched') {
+        if (isPending) return false;
+        if (selectedStatus !== 'all' && p.tracking_status !== selectedStatus) {
+          return false;
+        }
       }
       // Query filter
       if (searchQuery.trim()) {
@@ -123,7 +144,7 @@ function SellerDispatchPage() {
       }
       return true;
     });
-  }, [parcels, selectedStatus, searchQuery]);
+  }, [parcels, activeTab, selectedStatus, searchQuery]);
 
   const isProfileComplete = !!(profile?.business_name && profile?.owner_name && profile?.phone);
 
@@ -199,10 +220,10 @@ function SellerDispatchPage() {
           </div>
         </div>
 
-        {stats.awaiting > 0 && (
+        {stats.awaiting > 0 && activeTab !== 'pending' && (
           <button
             type="button"
-            onClick={() => setSelectedStatus('awaiting_verification')}
+            onClick={() => handleSelectTab('pending')}
             className="flex w-full items-center justify-between gap-2 rounded-xl bg-red-600 p-3 text-left text-sm font-bold text-white"
           >
             <span>{stats.awaiting} {stats.awaiting === 1 ? 'order' : 'orders'} awaiting payment verification</span>
@@ -210,62 +231,92 @@ function SellerDispatchPage() {
           </button>
         )}
 
-        {/* Quick KPI Stat Pills */}
-        <div className="grid grid-cols-4 gap-2">
+        {/* Primary Tabs: Pending vs Dispatched */}
+        <div className="grid grid-cols-2 gap-1.5 bg-muted/60 p-1 rounded-xl border border-border/60">
           <button
-            onClick={() => setSelectedStatus('all')}
-            className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
-              selectedStatus === 'all'
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+            type="button"
+            onClick={() => handleSelectTab('pending')}
+            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === 'pending'
+                ? 'bg-background text-primary shadow-sm font-bold'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <span className="text-base font-extrabold">{stats.total}</span>
-            <span className="text-[10px] font-medium leading-tight">All</span>
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+            <span>Pending ({stats.awaiting})</span>
           </button>
-
           <button
-            onClick={() => setSelectedStatus('sorting')}
-            className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
-              selectedStatus === 'sorting'
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+            type="button"
+            onClick={() => handleSelectTab('dispatched')}
+            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === 'dispatched'
+                ? 'bg-background text-primary shadow-sm font-bold'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <span className="text-base font-extrabold">{stats.sorting}</span>
-            <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
-              <Clock className="h-2.5 w-2.5" /> Sorting
-            </span>
-          </button>
-
-          <button
-            onClick={() => setSelectedStatus('on_transit')}
-            className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
-              selectedStatus === 'on_transit'
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
-            }`}
-          >
-            <span className="text-base font-extrabold">{stats.onTransit}</span>
-            <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
-              <Truck className="h-2.5 w-2.5" /> Transit
-            </span>
-          </button>
-
-          <button
-            onClick={() => setSelectedStatus('delivered')}
-            className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
-              selectedStatus === 'delivered'
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
-            }`}
-          >
-            <span className="text-base font-extrabold">{stats.delivered}</span>
-            <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
-              <CheckCircle className="h-2.5 w-2.5" /> Delivered
-            </span>
+            <Truck className="h-3.5 w-3.5 shrink-0" />
+            <span>Dispatched ({stats.dispatched})</span>
           </button>
         </div>
+
+        {/* Quick KPI Stat Pills (within Dispatched) */}
+        {activeTab === 'dispatched' && (
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              onClick={() => setSelectedStatus('all')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
+                selectedStatus === 'all'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{stats.dispatched}</span>
+              <span className="text-[10px] font-medium leading-tight">All</span>
+            </button>
+
+            <button
+              onClick={() => setSelectedStatus('sorting')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
+                selectedStatus === 'sorting'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{stats.sorting}</span>
+              <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
+                <Clock className="h-2.5 w-2.5" /> Sorting
+              </span>
+            </button>
+
+            <button
+              onClick={() => setSelectedStatus('on_transit')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
+                selectedStatus === 'on_transit'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{stats.onTransit}</span>
+              <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
+                <Truck className="h-2.5 w-2.5" /> Transit
+              </span>
+            </button>
+
+            <button
+              onClick={() => setSelectedStatus('delivered')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
+                selectedStatus === 'delivered'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{stats.delivered}</span>
+              <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
+                <CheckCircle className="h-2.5 w-2.5" /> Delivered
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Search Bar, View Toggle & Refresh */}
         <div className="flex items-center gap-2">
@@ -346,20 +397,35 @@ function SellerDispatchPage() {
           <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-border bg-card/50">
             <Package className="h-12 w-12 mx-auto text-muted-foreground/60 mb-3" />
             <h2 className="font-semibold text-foreground text-sm">
-              {searchQuery ? 'No parcels match your search' : 'No parcels dispatched yet'}
+              {searchQuery
+                ? 'No parcels match your search'
+                : activeTab === 'pending'
+                  ? 'No pending parcels'
+                  : 'No dispatched parcels yet'}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
               {searchQuery 
                 ? 'Try a different buyer name, phone number, or destination.'
-                : 'Finished your live sell show? Click "New Dispatch" to send packages to Pata Parcel!'}
+                : activeTab === 'pending'
+                  ? 'Buyer orders awaiting payment verification and dispatch will appear here.'
+                  : 'Finished your live sell show? Click "New Dispatch" to send packages to Pata Parcel!'}
             </p>
-            {!searchQuery && (
+            {!searchQuery && activeTab === 'dispatched' && (
               <Button
                 onClick={() => setIsNewDialogOpen(true)}
                 className="mt-4 font-bold bg-primary text-primary-foreground"
               >
                 <Plus className="h-4 w-4 mr-1.5" />
                 Dispatch First Parcel
+              </Button>
+            )}
+            {!searchQuery && activeTab === 'pending' && stats.dispatched > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => handleSelectTab('dispatched')}
+                className="mt-4 font-semibold"
+              >
+                View Dispatched ({stats.dispatched})
               </Button>
             )}
           </div>
