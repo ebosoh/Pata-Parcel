@@ -1,6 +1,6 @@
 -- Allow PAP staff and admins to create a dispatch parcel on behalf of a selected seller
--- so the parcels BEFORE INSERT trigger generates the seller-scoped reference_number
--- (e.g. ReginahWangui-000522) and records order_source = 'staff'.
+-- (or a custom unregistered seller name for Assistant staff) so the parcel gets a
+-- seller-scoped reference_number (e.g. ReginahWangui-000522) and order_source = 'staff'.
 
 CREATE OR REPLACE FUNCTION public.staff_create_parcel(
   _seller_id uuid,
@@ -14,6 +14,11 @@ AS $$
 DECLARE
   v_caller uuid := auth.uid();
   v_parcel public.parcels%ROWTYPE;
+  v_custom_seller text := NULLIF(btrim(COALESCE(_input->>'custom_seller_name', '')), '');
+  v_target_seller_id uuid;
+  v_custom_ref text := NULL;
+  v_prefix text;
+  v_seq bigint;
 BEGIN
   IF v_caller IS NULL OR NOT (
     public.has_role(v_caller, 'pap_admin')
@@ -23,14 +28,28 @@ BEGIN
     RETURN jsonb_build_object('error', 'Only PAP staff or admins can create staff dispatches');
   END IF;
 
-  IF _seller_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.profiles WHERE id = _seller_id AND role = 'seller'
-  ) THEN
-    RETURN jsonb_build_object('error', 'Please select a valid seller');
+  IF _seller_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.profiles WHERE id = _seller_id AND role = 'seller'
+    ) THEN
+      RETURN jsonb_build_object('error', 'Please select a valid seller');
+    END IF;
+    v_target_seller_id := _seller_id;
+  ELSIF v_custom_seller IS NOT NULL THEN
+    v_target_seller_id := v_caller;
+    v_seq := nextval('public.parcel_ref_seq');
+    v_prefix := regexp_replace(initcap(v_custom_seller), '[^a-zA-Z0-9]+', '', 'g');
+    IF v_prefix IS NULL OR v_prefix = '' THEN
+      v_prefix := 'Seller';
+    END IF;
+    v_custom_ref := v_prefix || '-' || lpad(v_seq::text, 6, '0');
+  ELSE
+    RETURN jsonb_build_object('error', 'Please select a seller or enter a custom seller name');
   END IF;
 
   INSERT INTO public.parcels (
     seller_id,
+    reference_number,
     buyer_name,
     buyer_phone,
     destination,
@@ -49,7 +68,8 @@ BEGIN
     order_source
   )
   VALUES (
-    _seller_id,
+    v_target_seller_id,
+    v_custom_ref,
     btrim(COALESCE(_input->>'buyer_name', '')),
     btrim(COALESCE(_input->>'buyer_phone', '')),
     COALESCE(NULLIF(btrim(_input->>'destination'), ''), 'Nairobi'),
@@ -74,7 +94,12 @@ BEGIN
     v_parcel.id,
     'sorting',
     v_caller,
-    'Dispatch created directly by PAP staff and received into sorting hub'
+    CASE
+      WHEN v_custom_seller IS NOT NULL THEN
+        'Dispatch created directly by PAP staff for custom seller: ' || v_custom_seller
+      ELSE
+        'Dispatch created directly by PAP staff and received into sorting hub'
+    END
   );
 
   RETURN jsonb_build_object('parcel', to_jsonb(v_parcel));

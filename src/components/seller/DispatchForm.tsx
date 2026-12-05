@@ -83,7 +83,11 @@ interface DispatchFormProps {
   hideGoodsPayment?: boolean;
   /** Hide the 2. Sending Fee section (e.g. for PAP Internal Pick-up Hub) */
   hideSendingFee?: boolean;
+  /** Allow entering a custom seller name for sellers without an app account (Assistant staff) */
+  allowCustomSeller?: boolean;
 }
+
+const CUSTOM_SELLER_VALUE = '__custom__';
 
 interface StaffSellerOption {
   id: string;
@@ -100,6 +104,7 @@ export function DispatchForm({
   mode = 'seller',
   hideGoodsPayment: _hideGoodsPayment = false,
   hideSendingFee = false,
+  allowCustomSeller = false,
 }: DispatchFormProps) {
   const isBuyer = mode === 'buyer';
   const isStaff = mode === 'staff';
@@ -108,6 +113,7 @@ export function DispatchForm({
   const [loadingSellers, setLoadingSellers] = useState(false);
   const [sellerSearch, setSellerSearch] = useState('');
   const [selectedSellerId, setSelectedSellerId] = useState('');
+  const [customSellerName, setCustomSellerName] = useState('');
 
   useEffect(() => {
     if (!isStaff) return;
@@ -306,9 +312,16 @@ export function DispatchForm({
     setFormError(null);
 
     // Validations
-    if (isStaff && !selectedSellerId) {
-      setFormError('Please select the seller for this dispatch');
-      return;
+    if (isStaff) {
+      if (selectedSellerId === CUSTOM_SELLER_VALUE) {
+        if (!customSellerName.trim()) {
+          setFormError('Please enter the custom seller name');
+          return;
+        }
+      } else if (!selectedSellerId) {
+        setFormError('Please select the seller for this dispatch');
+        return;
+      }
     }
 
     const cleanTiktok = !isBuyer ? '' : buyerTiktok.trim().replace(/^@+/, '');
@@ -370,7 +383,11 @@ export function DispatchForm({
       goods_amount: null,
       payment_code: null,
       product_image_url: productImageUrl,
-      ...(isStaff ? { seller_id: selectedSellerId } : {}),
+      ...(isStaff
+        ? selectedSellerId === CUSTOM_SELLER_VALUE
+          ? { seller_id: null, custom_seller_name: customSellerName.trim() }
+          : { seller_id: selectedSellerId }
+        : {}),
     });
 
     setLoading(false);
@@ -403,6 +420,7 @@ export function DispatchForm({
       lastAutoFilledPhoneRef.current = null;
       // Reset form
       setSelectedSellerId('');
+      setCustomSellerName('');
       setSellerSearch('');
       setBuyerTiktok('');
       setBuyerName('');
@@ -456,6 +474,11 @@ export function DispatchForm({
             <option value="">
               {loadingSellers ? 'Loading sellers...' : '-- Choose Seller --'}
             </option>
+            {allowCustomSeller && (
+              <option value={CUSTOM_SELLER_VALUE}>
+                + Seller without account (Enter custom name)
+              </option>
+            )}
             {filteredSellers.map((s) => {
               const label =
                 s.business_name && s.owner_name
@@ -468,6 +491,25 @@ export function DispatchForm({
               );
             })}
           </select>
+          {allowCustomSeller && selectedSellerId === CUSTOM_SELLER_VALUE && (
+            <div className="space-y-1.5 pt-1">
+              <Label htmlFor="custom_seller_name" className="text-xs font-medium">
+                Custom Seller Name *
+              </Label>
+              <Input
+                id="custom_seller_name"
+                type="text"
+                placeholder="e.g. Mary Shee Thrifts"
+                value={customSellerName}
+                onChange={(e) => setCustomSellerName(e.target.value)}
+                required
+                className="h-10 text-sm"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Used to generate the parcel Ref # (e.g. MarySheeThrifts-000523).
+              </p>
+            </div>
+          )}
         </div>
       )}
 

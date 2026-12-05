@@ -19,6 +19,8 @@ export interface CreateParcelInput {
   product_image_url?: string | null;
   /** Optional seller ID when PAP staff creates a dispatch on behalf of a seller. */
   seller_id?: string | null;
+  /** Optional custom seller name when Assistant staff creates a dispatch for a seller without an account. */
+  custom_seller_name?: string | null;
 }
 
 export function useParcels(sellerId?: string | null) {

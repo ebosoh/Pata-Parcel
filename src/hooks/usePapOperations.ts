@@ -470,10 +470,10 @@ export function usePapOperations(staffUserId?: string | null) {
       const { seller_id: selectedSellerId, ...restInput } = input;
 
       // Prefer staff_create_parcel so the DB BEFORE INSERT trigger uses the selected seller's
-      // profile to generate reference_number (e.g. ReginahWangui-000522).
-      if (selectedSellerId) {
+      // profile (or custom_seller_name) to generate reference_number (e.g. ReginahWangui-000522).
+      if (selectedSellerId || restInput.custom_seller_name) {
         const { data: staffData, error: staffErr } = await supabase.rpc('staff_create_parcel', {
-          _seller_id: selectedSellerId,
+          _seller_id: selectedSellerId ?? null,
           _input: restInput as any,
         });
 

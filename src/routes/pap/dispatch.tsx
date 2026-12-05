@@ -1631,6 +1631,7 @@ export function PapDispatchPage() {
             <DispatchForm
               mode="staff"
               hideSendingFee={isAssistant}
+              allowCustomSeller={isAssistant}
               destinations={destinations}
               onSubmit={createParcel}
               onSuccess={() => {
