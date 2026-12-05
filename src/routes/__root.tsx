@@ -8,7 +8,8 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { RefreshCw, X } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -143,18 +144,114 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  // Register service worker for PWA
+  // Register service worker for PWA, detect updates, and handle stale chunk preloads
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .register("/sw.js")
-        .catch((err) => console.warn("SW registration failed:", err));
+    const handlePreloadError = () => {
+      try {
+        const lastReload = Number(sessionStorage.getItem("pap_preload_reload_at") || "0");
+        const now = Date.now();
+        if (now - lastReload > 10_000) {
+          sessionStorage.setItem("pap_preload_reload_at", String(now));
+          window.location.reload();
+        }
+      } catch {
+        window.location.reload();
+      }
+    };
+    window.addEventListener("vite:preloadError", handlePreloadError);
+
+    if (!("serviceWorker" in navigator)) {
+      return () => {
+        window.removeEventListener("vite:preloadError", handlePreloadError);
+      };
     }
+
+    let refreshing = false;
+    const handleControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+
+    let registrationRef: ServiceWorkerRegistration | null = null;
+    const checkForUpdate = () => {
+      registrationRef?.update().catch(() => {});
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") checkForUpdate();
+    };
+
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        registrationRef = reg;
+
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          setWaitingWorker(reg.waiting);
+          setBannerDismissed(false);
+        }
+
+        reg.addEventListener("updatefound", () => {
+          const newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener("statechange", () => {
+            if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+              setWaitingWorker(newWorker);
+              setBannerDismissed(false);
+            }
+          });
+        });
+      })
+      .catch((err) => console.warn("SW registration failed:", err));
+
+    window.addEventListener("focus", checkForUpdate);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("vite:preloadError", handlePreloadError);
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      window.removeEventListener("focus", checkForUpdate);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, []);
+
+  const handleInstallUpdate = () => {
+    if (!waitingWorker) return;
+    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+  };
 
   return (
     <QueryClientProvider client={queryClient}>
+      {waitingWorker && !bannerDismissed && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-0 inset-x-0 z-50 flex items-center justify-center px-3 pt-2 pointer-events-none animate-in slide-in-from-top duration-300"
+        >
+          <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 shadow-lg border border-primary-foreground/20">
+            <button
+              type="button"
+              onClick={handleInstallUpdate}
+              className="flex items-center gap-2 text-xs font-bold tracking-wide cursor-pointer hover:opacity-90"
+            >
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+              <span>New Update , Click to Install- @TechBrain</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBannerDismissed(true)}
+              aria-label="Dismiss update banner"
+              className="ml-1 rounded-full p-0.5 hover:bg-primary-foreground/20 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <Toaster />

@@ -6,7 +6,25 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { loadEnv, type ConfigEnv } from "vite";
+import { loadEnv, type ConfigEnv, type Plugin } from "vite";
+import fs from "node:fs";
+import path from "node:path";
+
+function swVersionPlugin(): Plugin {
+  const version = Date.now().toString(36);
+  return {
+    name: "sw-version-stamp",
+    apply: "build",
+    writeBundle(options) {
+      if (!options.dir) return;
+      const swPath = path.join(options.dir, "sw.js");
+      if (fs.existsSync(swPath)) {
+        const content = fs.readFileSync(swPath, "utf8");
+        fs.writeFileSync(swPath, content.replace(/__SW_VERSION__/g, version), "utf8");
+      }
+    },
+  };
+}
 
 export default (configEnv: ConfigEnv) => {
   const env = loadEnv(configEnv.mode, process.cwd(), "VITE_SUPABASE_");
@@ -18,6 +36,7 @@ export default (configEnv: ConfigEnv) => {
 
   return defineConfig({
     vite: {
+      plugins: [swVersionPlugin()],
       define: {
         // Publish may not have the local .env. Override the generated client's stale defaults.
         "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url),
