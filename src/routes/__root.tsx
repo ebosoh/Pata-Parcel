@@ -238,7 +238,7 @@ function RootComponent() {
               onClick={handleInstallUpdate}
               className="flex items-center gap-2 text-xs font-bold tracking-wide cursor-pointer hover:opacity-90"
             >
-              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin [animation-duration:3s]" />
               <span>New Update , Click to Install- @TechBrain</span>
             </button>
             <button
