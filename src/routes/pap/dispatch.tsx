@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { openReceiptInWhatsApp } from '@/lib/shareReceiptWhatsApp';
 import { useState, useMemo, useEffect } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { ReceiptScanner } from '@/components/shared/ReceiptScanner';
 import { useAuth } from '@/hooks/useAuth';
@@ -53,6 +53,7 @@ import {
   ChevronDown,
   ChevronUp,
   Calendar,
+  ArrowLeft,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/constants';
 
@@ -479,11 +480,20 @@ export function PapDispatchPage() {
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold text-foreground flex items-center gap-2">
-              <Truck className="h-5 w-5 text-primary shrink-0" />
-              <span>{isAssistant ? 'PAP Internal Pick-up Hub' : 'PAP Dispatch & Sorting Hub'}</span>
-            </h1>
-            <p className="text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              {!isAssistant && (
+                <Button asChild variant="ghost" size="icon" className="h-8 w-8 -ml-1 shrink-0">
+                  <Link to="/pap/queue" aria-label="Back to Queue" title="Back to Incoming Queue">
+                    <ArrowLeft className="h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
+              <h1 className="truncate text-xl font-bold text-foreground flex items-center gap-2">
+                <Truck className="h-5 w-5 text-primary shrink-0" />
+                <span>{isAssistant ? 'PAP Internal Pick-up Hub' : 'PAP Dispatch & Sorting Hub'}</span>
+              </h1>
+            </div>
+            <p className={`text-xs text-muted-foreground ${!isAssistant ? 'pl-9' : ''}`}>
               {isAssistant
                 ? 'Manage customer pick-ups and collections at the Pata Parcel hub'
                 : 'Dispatch parcels to PSV, Pick-up Mtaani, Door-to-Door, or PAP points'}
