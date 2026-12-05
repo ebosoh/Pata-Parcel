@@ -202,34 +202,41 @@ export function usePapOperations(staffUserId?: string | null) {
     }
   }, [staffUserId, fetchParcels]);
 
-  // Dispatch a parcel to "on_transit"
-  const dispatchParcel = useCallback(async (parcelId: string, options: DispatchOptions) => {
+  const buildDispatchDetails = (options: DispatchOptions): { notes: string; targetStatus: TrackingStatus } => {
+    let notes = '';
+    const isDeliveredImmediately = options.dispatchType === 'psv_unofficial';
+
+    if (options.dispatchType === 'psv_official') {
+      notes = `Dispatched via PSV (${options.saccoName || 'SACCO'}) official office. Receipt issued.`;
+    } else if (options.dispatchType === 'psv_unofficial') {
+      notes = `Dispatched to driver ${options.driverName || 'Driver'} (${options.driverPhone || 'No phone'}), Vehicle: ${options.vehiclePlate || 'N/A'}. Handover complete — marked as delivered.`;
+    } else if (options.dispatchType === 'pickup_mtaani') {
+      notes = `Delivered to Pick-up Mtaani agent (${options.pickupStation || 'Station'}). Receipt issued.`;
+    } else if (options.dispatchType === 'door_to_door') {
+      notes = `Dispatched for Door-to-Door delivery by rider: ${options.riderName || 'Rider'} (${options.riderPhone || 'N/A'}).`;
+    } else if (options.dispatchType === 'pata_parcel') {
+      notes = `Sent to Pata Parcel Pick-up Point (${options.pickupStation || 'Drop-off point'}).`;
+    }
+
+    if (options.notes) {
+      notes += ` Details: ${options.notes}`;
+    }
+
+    return {
+      notes,
+      targetStatus: isDeliveredImmediately ? 'delivered' : 'on_transit',
+    };
+  };
+
+  // Dispatch one or more parcels to "on_transit" (or "delivered" for direct driver handover)
+  const dispatchParcels = useCallback(async (parcelIds: string[], options: DispatchOptions) => {
     if (!staffUserId) return { error: new Error('Staff user not authenticated') };
+    if (parcelIds.length === 0) return { error: null };
 
     try {
-      // Construct descriptive tracking notes based on dispatch method
-      let notes = '';
-      const isDeliveredImmediately = options.dispatchType === 'psv_unofficial';
+      const { notes, targetStatus } = buildDispatchDetails(options);
 
-      if (options.dispatchType === 'psv_official') {
-        notes = `Dispatched via PSV (${options.saccoName || 'SACCO'}) official office. Receipt issued.`;
-      } else if (options.dispatchType === 'psv_unofficial') {
-        notes = `Dispatched to driver ${options.driverName || 'Driver'} (${options.driverPhone || 'No phone'}), Vehicle: ${options.vehiclePlate || 'N/A'}. Handover complete — marked as delivered.`;
-      } else if (options.dispatchType === 'pickup_mtaani') {
-        notes = `Delivered to Pick-up Mtaani agent (${options.pickupStation || 'Station'}). Receipt issued.`;
-      } else if (options.dispatchType === 'door_to_door') {
-        notes = `Dispatched for Door-to-Door delivery by rider: ${options.riderName || 'Rider'} (${options.riderPhone || 'N/A'}).`;
-      } else if (options.dispatchType === 'pata_parcel') {
-        notes = `Sent to Pata Parcel Pick-up Point (${options.pickupStation || 'Drop-off point'}).`;
-      }
-
-      if (options.notes) {
-        notes += ` Details: ${options.notes}`;
-      }
-
-      const targetStatus: TrackingStatus = isDeliveredImmediately ? 'delivered' : 'on_transit';
-
-      // If driver details are present, save driver record
+      // If driver details are present, save driver record once
       if (options.dispatchType === 'psv_unofficial' && options.driverName && options.driverPhone && options.vehiclePlate) {
         try {
           await saveDispatchDriver({
@@ -237,7 +244,7 @@ export function usePapOperations(staffUserId?: string | null) {
             driver_phone: options.driverPhone.trim(),
             vehicle_plate: options.vehiclePlate.trim().toUpperCase(),
             sacco_name: options.saccoName?.trim() || null,
-            parcel_id: parcelId,
+            parcel_id: parcelIds[0] ?? null,
             created_by: staffUserId,
             destination: null,
           });
@@ -246,24 +253,26 @@ export function usePapOperations(staffUserId?: string | null) {
         }
       }
 
-      // Update parcel status
+      // Update parcel statuses
       const { error: updateErr } = await supabase
         .from('parcels')
         .update({
           tracking_status: targetStatus,
           updated_at: new Date().toISOString(),
         } as any)
-        .eq('id', parcelId);
+        .in('id', parcelIds);
 
       if (updateErr) throw updateErr;
 
-      // Insert tracking history
-      await supabase.from('parcel_tracking').insert({
-        parcel_id: parcelId,
-        status: targetStatus,
-        updated_by: staffUserId,
-        notes,
-      } as any);
+      // Insert tracking history rows
+      await supabase.from('parcel_tracking').insert(
+        parcelIds.map((parcelId) => ({
+          parcel_id: parcelId,
+          status: targetStatus,
+          updated_by: staffUserId,
+          notes,
+        })) as any
+      );
 
       await fetchParcels({ silent: true });
       notifyPendingReceiptsChanged();
@@ -272,6 +281,12 @@ export function usePapOperations(staffUserId?: string | null) {
       return { error: err };
     }
   }, [staffUserId, fetchParcels]);
+
+  // Dispatch a single parcel to "on_transit"
+  const dispatchParcel = useCallback(
+    (parcelId: string, options: DispatchOptions) => dispatchParcels([parcelId], options),
+    [dispatchParcels]
+  );
 
   // Mark parcel as delivered
   const deliverParcel = useCallback(async (parcelId: string, notes?: string) => {
@@ -530,6 +545,7 @@ export function usePapOperations(staffUserId?: string | null) {
     receiptsByParcel,
     receiveParcels,
     dispatchParcel,
+    dispatchParcels,
     deliverParcel,
     reversePickup,
     batchReversePickup,

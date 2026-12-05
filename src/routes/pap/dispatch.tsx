@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { 
   Dialog, 
@@ -111,6 +112,7 @@ export function PapDispatchPage() {
     loading,
     error,
     dispatchParcel,
+    dispatchParcels,
     deliverParcel,
     reversePickup,
     batchReversePickup,
@@ -153,6 +155,8 @@ export function PapDispatchPage() {
 
   // Dispatch Modal state
   const [selectedParcel, setSelectedParcel] = useState<any | null>(null);
+  const [bulkDispatchParcels, setBulkDispatchParcels] = useState<any[]>([]);
+  const [selectedSortingIds, setSelectedSortingIds] = useState<string[]>([]);
   const [dispatchType, setDispatchType] = useState<PapDispatchType>('psv_official');
   const [saccoName, setSaccoName] = useState('');
   const [driverName, setDriverName] = useState('');
@@ -305,10 +309,57 @@ export function PapDispatchPage() {
 
   const internalPagination = usePagination(displayList);
 
+  // Keep selectedSortingIds in sync with visible sorting parcels
+  useEffect(() => {
+    if (activeTab !== 'sorting') {
+      setSelectedSortingIds([]);
+      return;
+    }
+    const validIds = new Set(displayList.map((p) => p.id));
+    setSelectedSortingIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [activeTab, displayList]);
+
+  const handleToggleSelectSorting = (id: string) => {
+    setSelectedSortingIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleToggleSelectAllSorting = () => {
+    if (selectedSortingIds.length === displayList.length && displayList.length > 0) {
+      setSelectedSortingIds([]);
+    } else {
+      setSelectedSortingIds(displayList.map((p) => p.id));
+    }
+  };
+
+  const handleOpenBulkDispatch = () => {
+    if (displayList.length === 0) return;
+    const targets =
+      selectedSortingIds.length > 0
+        ? displayList.filter((p) => selectedSortingIds.includes(p.id))
+        : displayList;
+    if (targets.length === 0) return;
+
+    const first = targets[0];
+    if (!first) return;
+    if (first.sending_method === 'psv') setDispatchType('psv_official');
+    else if (first.sending_method === 'psv_driver') setDispatchType('psv_unofficial');
+    else if (first.sending_method === 'pickup_mtaani') setDispatchType('pickup_mtaani');
+    else if (first.sending_method === 'door_to_door') setDispatchType('door_to_door');
+    else setDispatchType('pata_parcel');
+
+    const saccos = new Set(targets.map((p) => p.psv_sacco).filter(Boolean));
+    setSaccoName(saccos.size === 1 ? (Array.from(saccos)[0] as string) : first.psv_sacco ?? '');
+    setSelectedParcel(null);
+    setBulkDispatchParcels(targets);
+  };
+
   // Handle Dispatch submission
   const handleConfirmDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedParcel) return;
+    const isBulk = bulkDispatchParcels.length > 0;
+    if (!selectedParcel && !isBulk) return;
     setSubmitting(true);
     setFeedback(null);
 
@@ -323,6 +374,38 @@ export function PapDispatchPage() {
       riderPhone: dispatchType === 'door_to_door' ? riderPhone : undefined,
       notes: dispatchNotes.trim() || undefined,
     };
+
+    if (isBulk) {
+      const targetIds = bulkDispatchParcels.map((p) => p.id);
+      const { error: dErr } = await dispatchParcels(targetIds, options);
+      setSubmitting(false);
+
+      if (!dErr) {
+        const dispatchedList = bulkDispatchParcels;
+        setBulkDispatchParcels([]);
+        setSelectedSortingIds([]);
+
+        if (dispatchedList.length === 1 && (dispatchType === 'psv_official' || dispatchType === 'pickup_mtaani')) {
+          setReceiptModalParcel(dispatchedList[0]);
+        } else if (dispatchType === 'psv_unofficial') {
+          const msg = `${dispatchedList.length} parcel(s) handed to driver and marked as Delivered!`;
+          toast.success(msg);
+          setFeedback(msg);
+          setTimeout(() => setFeedback(null), 4000);
+        } else if (dispatchType === 'psv_official' || dispatchType === 'pickup_mtaani') {
+          const msg = `${dispatchedList.length} parcel(s) dispatched on transit! Upload receipts from On Transit or Receipts.`;
+          toast.success(msg);
+          setFeedback(msg);
+          setTimeout(() => setFeedback(null), 5000);
+        } else {
+          const msg = `${dispatchedList.length} parcel(s) dispatched on transit!`;
+          toast.success(msg);
+          setFeedback(msg);
+          setTimeout(() => setFeedback(null), 3000);
+        }
+      }
+      return;
+    }
 
     const { error: dErr } = await dispatchParcel(selectedParcel.id, options);
     setSubmitting(false);
@@ -773,6 +856,44 @@ export function PapDispatchPage() {
           </div>
         )}
 
+        {/* Ready to Dispatch Bulk Selection & Dispatch All Bar */}
+        {activeTab === 'sorting' && !loading && displayList.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-card p-2.5 rounded-xl border border-border/80">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="dispatch-select-all"
+                checked={
+                  selectedSortingIds.length === displayList.length && displayList.length > 0
+                    ? true
+                    : selectedSortingIds.length > 0
+                      ? 'indeterminate'
+                      : false
+                }
+                onCheckedChange={handleToggleSelectAllSorting}
+              />
+              <label htmlFor="dispatch-select-all" className="text-xs font-semibold cursor-pointer">
+                {selectedSortingIds.length > 0 ? `${selectedSortingIds.length} Selected` : 'Select All'}
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                onClick={handleOpenBulkDispatch}
+                disabled={submitting}
+                className="h-8 font-bold bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>
+                  {selectedSortingIds.length > 0 && selectedSortingIds.length < displayList.length
+                    ? `Dispatch Selected (${selectedSortingIds.length})`
+                    : `Dispatch All (${selectedSortingIds.length > 0 ? selectedSortingIds.length : displayList.length})`}
+                </span>
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* List of Parcels */}
         {loading ? (
           <div className="space-y-3">
@@ -953,6 +1074,9 @@ export function PapDispatchPage() {
             submitting={submitting}
             sortOrder={dateSort}
             onToggleSort={() => setDateSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+            selectedIds={activeTab === 'sorting' ? selectedSortingIds : undefined}
+            onToggleSelect={activeTab === 'sorting' ? handleToggleSelectSorting : undefined}
+            onToggleSelectAll={activeTab === 'sorting' ? handleToggleSelectAllSorting : undefined}
             onDispatchClick={(parcel) => {
               setSelectedParcel(parcel);
               if (parcel.sending_method === 'psv') setDispatchType('psv_official');
@@ -1155,26 +1279,57 @@ export function PapDispatchPage() {
         )}
 
         {/* 1. Modal: Dispatch Options Selection */}
-        <Dialog open={!!selectedParcel} onOpenChange={(open) => !open && setSelectedParcel(null)}>
+        <Dialog
+          open={!!selectedParcel || bulkDispatchParcels.length > 0}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSelectedParcel(null);
+              setBulkDispatchParcels([]);
+            }
+          }}
+        >
           <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-primary flex items-center gap-2">
                 <Truck className="h-5 w-5" />
-                Dispatch {selectedParcel?.reference_number}
+                {bulkDispatchParcels.length > 0
+                  ? `Dispatch ${bulkDispatchParcels.length} Parcel${bulkDispatchParcels.length === 1 ? '' : 's'}`
+                  : `Dispatch ${selectedParcel?.reference_number}`}
               </DialogTitle>
             </DialogHeader>
 
             <form onSubmit={handleConfirmDispatch} className="space-y-4 pt-2">
-              <div className="p-2.5 rounded-lg bg-muted/40 text-xs space-y-1 border border-border/60">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Buyer:</span>
-                  <span className="font-semibold text-foreground">{selectedParcel?.buyer_name} ({selectedParcel?.destination})</span>
+              {bulkDispatchParcels.length > 0 ? (
+                <div className="p-2.5 rounded-lg bg-muted/40 text-xs space-y-1.5 border border-border/60">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Selected Parcels:</span>
+                    <span className="font-semibold text-foreground">{bulkDispatchParcels.length} parcel{bulkDispatchParcels.length === 1 ? '' : 's'}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {bulkDispatchParcels.slice(0, 6).map((p) => (
+                      <Badge key={p.id} variant="secondary" className="font-mono text-[10px]">
+                        {p.reference_number || 'PAP-PARCEL'}
+                      </Badge>
+                    ))}
+                    {bulkDispatchParcels.length > 6 && (
+                      <Badge variant="outline" className="text-[10px]">
+                        +{bulkDispatchParcels.length - 6} more
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Package:</span>
-                  <span className="text-foreground">{selectedParcel?.num_packages}x {selectedParcel?.package_type}</span>
+              ) : (
+                <div className="p-2.5 rounded-lg bg-muted/40 text-xs space-y-1 border border-border/60">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Buyer:</span>
+                    <span className="font-semibold text-foreground">{selectedParcel?.buyer_name} ({selectedParcel?.destination})</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Package:</span>
+                    <span className="text-foreground">{selectedParcel?.num_packages}x {selectedParcel?.package_type}</span>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* 4 Dispatch Methods from Requirements */}
               <div className="space-y-2">
@@ -1354,7 +1509,10 @@ export function PapDispatchPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setSelectedParcel(null)}
+                  onClick={() => {
+                    setSelectedParcel(null);
+                    setBulkDispatchParcels([]);
+                  }}
                   className="flex-1 text-xs h-9"
                 >
                   Cancel

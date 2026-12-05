@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
 import { TrackingProgressBar } from '@/components/seller/TrackingProgressBar';
 import { StorageImage } from '@/components/shared/StorageImage';
@@ -43,6 +44,9 @@ interface PapDispatchTableProps {
   onRefetch: () => void;
   sortOrder?: 'newest' | 'oldest';
   onToggleSort?: () => void;
+  selectedIds?: string[] | undefined;
+  onToggleSelect?: ((id: string) => void) | undefined;
+  onToggleSelectAll?: (() => void) | undefined;
 }
 
 function getStatusBadge(status: string) {
@@ -89,6 +93,9 @@ export function PapDispatchTable({
   onRefetch,
   sortOrder = 'newest',
   onToggleSort,
+  selectedIds = [],
+  onToggleSelect,
+  onToggleSelectAll,
 }: PapDispatchTableProps) {
   const [internalSort, setInternalSort] = useState<'newest' | 'oldest'>('newest');
   const activeSort = onToggleSort ? sortOrder : internalSort;
@@ -109,12 +116,25 @@ export function PapDispatchTable({
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
+  const showSelection = activeTab === 'sorting' && !!onToggleSelect && !!onToggleSelectAll;
+  const allSelected = showSelection && sortedParcels.length > 0 && sortedParcels.every((p) => selectedIds.includes(p.id));
+  const someSelected = showSelection && sortedParcels.some((p) => selectedIds.includes(p.id)) && !allSelected;
+
   return (
     <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs">
       <div className="overflow-x-auto">
         <Table className="text-xs">
           <TableHeader className="bg-muted/40">
             <TableRow>
+              {showSelection && (
+                <TableHead className="w-10 px-3 text-center">
+                  <Checkbox
+                    checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                    onCheckedChange={onToggleSelectAll}
+                    aria-label="Select all parcels"
+                  />
+                </TableHead>
+              )}
               <TableHead className="w-10 px-2 text-center"></TableHead>
               <TableHead className="font-bold text-foreground">
                 <button
@@ -140,6 +160,7 @@ export function PapDispatchTable({
           </TableHeader>
           <TableBody className="divide-y divide-border/60">
             {pagination.paginatedItems.map((parcel) => {
+              const isSelected = showSelection && selectedIds.includes(parcel.id);
               const isExpanded = expandedId === parcel.id;
               const cleanPhone = parcel.buyer_phone.replace(/\D/g, '');
               const waPhone = cleanPhone.startsWith('0')
@@ -159,9 +180,18 @@ export function PapDispatchTable({
                 <Fragment key={parcel.id}>
                   <TableRow
                     className={`transition-colors hover:bg-muted/40 ${
-                      isExpanded ? 'bg-muted/20' : ''
+                      isSelected ? 'bg-secondary/10' : isExpanded ? 'bg-muted/20' : ''
                     }`}
                   >
+                    {showSelection && (
+                      <TableCell className="w-10 px-3 text-center">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => onToggleSelect?.(parcel.id)}
+                          aria-label={`Select ${parcel.reference_number || 'parcel'}`}
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="w-10 px-2 text-center">
                       <Button
                         variant="ghost"
@@ -299,7 +329,7 @@ export function PapDispatchTable({
                   {/* Expanded Row Detail Drawer */}
                   {isExpanded && (
                     <TableRow className="bg-muted/10 border-b border-border/80">
-                      <TableCell colSpan={7} className="p-3 pl-12 pr-6">
+                      <TableCell colSpan={showSelection ? 8 : 7} className="p-3 pl-12 pr-6">
                         <div className="space-y-3 bg-card p-3 rounded-lg border border-border/60">
                           {/* Tracking Progress */}
                           <div className="border-b border-border/50 pb-2.5">
