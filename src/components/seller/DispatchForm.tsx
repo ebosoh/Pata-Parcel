@@ -452,46 +452,42 @@ export function DispatchForm({
             <Store className="h-3.5 w-3.5" />
             1. Select Seller *
           </h3>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Search seller business or owner name..."
-              value={sellerSearch}
-              onChange={(e) => setSellerSearch(e.target.value)}
-              className="h-9 pl-8 text-xs"
-            />
-          </div>
-          <select
-            id="staff_seller_select"
-            aria-label="Select Seller"
-            value={selectedSellerId}
-            onChange={(e) => setSelectedSellerId(e.target.value)}
-            required
-            disabled={loadingSellers}
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-          >
-            <option value="">
-              {loadingSellers ? 'Loading sellers...' : '-- Choose Seller --'}
-            </option>
-            {allowCustomSeller && (
-              <option value={CUSTOM_SELLER_VALUE}>
-                + Seller without account (Enter custom name)
-              </option>
-            )}
-            {filteredSellers.map((s) => {
-              const label =
-                s.business_name && s.owner_name
-                  ? `${s.business_name} / ${s.owner_name}`
-                  : s.business_name || s.owner_name || 'Online Seller';
-              return (
-                <option key={s.id} value={s.id}>
-                  {label}
-                </option>
-              );
-            })}
-          </select>
-          {allowCustomSeller && selectedSellerId === CUSTOM_SELLER_VALUE && (
+
+          {allowCustomSeller && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted p-1 border border-border/60">
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedSellerId === CUSTOM_SELLER_VALUE) {
+                    setSelectedSellerId('');
+                  }
+                }}
+                className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  selectedSellerId !== CUSTOM_SELLER_VALUE
+                    ? 'bg-background text-primary shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Registered Seller
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSellerId(CUSTOM_SELLER_VALUE);
+                  setSellerSearch('');
+                }}
+                className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  selectedSellerId === CUSTOM_SELLER_VALUE
+                    ? 'bg-background text-primary shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Custom Seller (No Account)
+              </button>
+            </div>
+          )}
+
+          {allowCustomSeller && selectedSellerId === CUSTOM_SELLER_VALUE ? (
             <div className="space-y-1.5 pt-1">
               <Label htmlFor="custom_seller_name" className="text-xs font-medium">
                 Custom Seller Name *
@@ -509,6 +505,43 @@ export function DispatchForm({
                 Used to generate the parcel Ref # (e.g. MarySheeThrifts-000523).
               </p>
             </div>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Search seller business or owner name..."
+                  value={sellerSearch}
+                  onChange={(e) => setSellerSearch(e.target.value)}
+                  className="h-9 pl-8 text-xs"
+                />
+              </div>
+              <select
+                id="staff_seller_select"
+                aria-label="Select Seller"
+                value={selectedSellerId}
+                onChange={(e) => setSelectedSellerId(e.target.value)}
+                required
+                disabled={loadingSellers}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              >
+                <option value="">
+                  {loadingSellers ? 'Loading sellers...' : '-- Choose Seller --'}
+                </option>
+                {filteredSellers.map((s) => {
+                  const label =
+                    s.business_name && s.owner_name
+                      ? `${s.business_name} / ${s.owner_name}`
+                      : s.business_name || s.owner_name || 'Online Seller';
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
+            </>
           )}
         </div>
       )}
