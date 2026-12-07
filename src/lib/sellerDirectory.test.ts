@@ -74,6 +74,16 @@ test('filterSellers filters by search, business type, and activity', () => {
   const inactive = filterSellers(SAMPLE_SELLERS, { activity: 'inactive' });
   assert.equal(inactive.length, 1);
   assert.equal(inactive[0]!.id, 's3');
+
+  // Filter by seller dispatch category (defaults to Category 1 when unset)
+  const withCategories = SAMPLE_SELLERS.map((s) =>
+    s.id === 's2' ? { ...s, seller_category: 2 as const } : s,
+  );
+  const cat1 = filterSellers(withCategories, { category: '1' });
+  assert.equal(cat1.length, 2);
+  const cat2 = filterSellers(withCategories, { category: '2' });
+  assert.equal(cat2.length, 1);
+  assert.equal(cat2[0]!.id, 's2');
 });
 
 test('sortSellers sorts by name, business, parcel volume, and date', () => {

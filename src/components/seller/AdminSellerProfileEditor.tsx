@@ -3,6 +3,7 @@ import { Pencil, Save, Upload, Loader2, Store, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { BUSINESS_TYPES, isValidKenyanPhone } from '@/lib/constants';
+import { SELLER_CATEGORIES, normalizeSellerCategory } from '@/lib/sellerCategories';
 import type { SellerProfileItem } from '@/lib/sellerDirectory';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,6 +58,7 @@ export function AdminSellerProfileEditor({ seller, userId, onSaved }: Props) {
         if (uploadError) throw uploadError;
         picture = uploadedPath;
       }
+      const nextCategory = normalizeSellerCategory(draft.seller_category);
       const updates = {
         owner_name: draft.owner_name.trim(),
         business_name: draft.business_name?.trim() || null,
@@ -64,6 +66,7 @@ export function AdminSellerProfileEditor({ seller, userId, onSaved }: Props) {
         business_type: draft.business_type || null,
         location: draft.location?.trim() || null,
         profile_picture_url: picture,
+        seller_category: nextCategory,
       };
       const { error: saveError } = await supabase.rpc('admin_update_seller_profile', {
         _seller_id: seller.id,
@@ -118,10 +121,13 @@ export function AdminSellerProfileEditor({ seller, userId, onSaved }: Props) {
         <div className="space-y-1.5"><Label htmlFor="admin-seller-business">Business Name</Label><Input id="admin-seller-business" className="h-11" value={draft.business_name || ''} onChange={(e) => setDraft({ ...draft, business_name: e.target.value })} /></div>
         <div className="space-y-1.5"><Label htmlFor="admin-seller-phone">Phone Number *</Label><Input id="admin-seller-phone" className="h-11" type="tel" required value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></div>
         <div className="space-y-1.5"><Label htmlFor="admin-seller-location">Business Location</Label><Input id="admin-seller-location" className="h-11" value={draft.location || ''} onChange={(e) => setDraft({ ...draft, location: e.target.value })} /></div>
-        <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="admin-seller-type">Business Type</Label><select id="admin-seller-type" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground" value={draft.business_type || ''} onChange={(e) => setDraft({ ...draft, business_type: e.target.value })}>
+        <div className="space-y-1.5"><Label htmlFor="admin-seller-type">Business Type</Label><select id="admin-seller-type" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground" value={draft.business_type || ''} onChange={(e) => setDraft({ ...draft, business_type: e.target.value })}>
           <option value="">Select business type</option>
           {draft.business_type && !BUSINESS_TYPES.some((type) => type === draft.business_type) && <option value={draft.business_type}>{draft.business_type}</option>}
           {BUSINESS_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+        </select></div>
+        <div className="space-y-1.5"><Label htmlFor="admin-seller-category">Dispatch Category</Label><select id="admin-seller-category" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground" value={String(normalizeSellerCategory(draft.seller_category))} onChange={(e) => setDraft({ ...draft, seller_category: e.target.value === '2' ? 2 : 1 })}>
+          {SELLER_CATEGORIES.map((cat) => <option key={cat.id} value={String(cat.id)}>{cat.shortLabel}</option>)}
         </select></div>
       </fieldset>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

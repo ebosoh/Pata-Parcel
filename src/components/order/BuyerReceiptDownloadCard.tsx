@@ -27,10 +27,11 @@ interface BuyerReceiptDownloadCardProps {
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
   awaiting_verification: 'Awaiting Verification',
-  dispatched_to_pap: 'Dispatched to Hub',
+  dispatched_to_pap: 'Dispatched to Pata-Parcel',
   sorting: 'At Sorting Hub',
   on_transit: 'In Transit',
   delivered: 'Dispatched / Delivered',
+  sent: 'Sent',
   cancelled: 'Cancelled',
 };
 
@@ -278,6 +279,11 @@ export function BuyerReceiptDownloadCard({
                     );
                   })}
                 </div>
+              ) : order.tracking_status === 'sent' ? (
+                <p className="text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-lg px-3 py-2">
+                  Dispatched to <strong>{order.psv_sacco || 'your courier'}</strong> and marked as{' '}
+                  <strong>Sent</strong> by {sellerName}.
+                </p>
               ) : (
                 <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-lg px-3 py-2">
                   Receipt not uploaded yet. Your parcel is currently{' '}

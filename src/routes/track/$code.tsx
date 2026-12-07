@@ -16,6 +16,7 @@ import {
   PhoneCall,
 } from 'lucide-react';
 import type { TrackingStatus } from '@/types/database';
+import { getSelfDispatchTargetName } from '@/lib/sellerCategories';
 import { trackParcelTrackSearch } from '@/lib/analytics';
 
 export const Route = createFileRoute('/track/$code')({
@@ -184,7 +185,36 @@ function TrackParcelPage() {
     load();
   }, [code]);
 
-  const currentIdx = parcel ? statusIndex(parcel.tracking_status) : -1;
+  const isSelfSent = parcel?.tracking_status === 'sent';
+  const selfTargetName = parcel ? getSelfDispatchTargetName(parcel) : 'SACCO';
+  const activeSteps = isSelfSent
+    ? [
+        {
+          key: 'awaiting_verification' as TrackingStatus,
+          label: 'Order Received',
+          icon: ScanLine,
+          desc: 'Your order details were received and verified by the seller.',
+        },
+        {
+          key: 'dispatched_to_pap' as TrackingStatus,
+          label: `Dispatched to ${selfTargetName}`,
+          icon: Truck,
+          desc: `Your seller dispatched your parcel directly to ${selfTargetName}.`,
+        },
+        {
+          key: 'sent' as TrackingStatus,
+          label: 'Sent',
+          icon: CheckCircle2,
+          desc: `Your parcel has been handed over to ${selfTargetName} and marked as Sent.`,
+        },
+      ]
+    : STATUS_STEPS;
+
+  const currentIdx = parcel
+    ? isSelfSent
+      ? activeSteps.length - 1
+      : statusIndex(parcel.tracking_status)
+    : -1;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
@@ -256,7 +286,7 @@ function TrackParcelPage() {
                 </div>
                 <span
                   className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
-                    parcel.tracking_status === 'delivered'
+                    parcel.tracking_status === 'delivered' || parcel.tracking_status === 'sent'
                       ? 'bg-green-50 text-green-700 border-green-200'
                       : parcel.tracking_status === 'on_transit'
                       ? 'bg-blue-50 text-blue-700 border-blue-200'
@@ -265,7 +295,7 @@ function TrackParcelPage() {
                       : 'bg-muted text-muted-foreground border-border'
                   }`}
                 >
-                  {STATUS_STEPS.find((s) => s.key === parcel.tracking_status)?.label ?? parcel.tracking_status}
+                  {activeSteps.find((s) => s.key === parcel.tracking_status)?.label ?? parcel.tracking_status}
                 </span>
               </div>
 
@@ -319,14 +349,14 @@ function TrackParcelPage() {
                 Tracking Timeline
               </h2>
               <ol className="relative space-y-0">
-                {STATUS_STEPS.map((step, idx) => {
+                {activeSteps.map((step, idx) => {
                   const done = idx <= currentIdx;
                   const active = idx === currentIdx;
                   const Icon = step.icon;
                   return (
                     <li key={step.key} className="flex gap-3 pb-5 last:pb-0 relative">
                       {/* Connector line */}
-                      {idx < STATUS_STEPS.length - 1 && (
+                      {idx < activeSteps.length - 1 && (
                         <div
                           className={`absolute left-[15px] top-8 w-0.5 h-full -translate-x-1/2 ${
                             idx < currentIdx ? 'bg-primary' : 'bg-border'
@@ -397,11 +427,15 @@ function TrackParcelPage() {
               </div>
             )}
 
-            {/* Delivered success banner */}
-            {parcel.tracking_status === 'delivered' && (
+            {/* Delivered / Sent success banner */}
+            {(parcel.tracking_status === 'delivered' || parcel.tracking_status === 'sent') && (
               <div className="rounded-2xl border border-green-200 bg-green-50 p-5 text-center">
                 <CheckCircle2 className="mx-auto mb-2 h-10 w-10 text-green-600" />
-                <p className="font-bold text-green-800">Your parcel has been delivered! 🎉</p>
+                <p className="font-bold text-green-800">
+                  {parcel.tracking_status === 'sent'
+                    ? `Your parcel has been sent via ${selfTargetName}!`
+                    : 'Your parcel has been delivered! 🎉'}
+                </p>
                 <p className="mt-1 text-xs text-green-700">Thank you for using Pata Parcel Kenya.</p>
               </div>
             )}

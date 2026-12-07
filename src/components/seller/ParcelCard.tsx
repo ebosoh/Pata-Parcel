@@ -10,6 +10,11 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TrackingProgressBar } from './TrackingProgressBar';
 import { PLATFORM_FEE_RATE, normalizeSaccoName } from '@/lib/constants';
+import {
+  isCategory2SelfDispatchParcel,
+  getSelfDispatchTargetName,
+  getSellerParcelStatusDisplay,
+} from '@/lib/sellerCategories';
 import { 
   Package, 
   MapPin, 
@@ -21,7 +26,7 @@ import {
   Calendar,
   ShieldCheck
 } from 'lucide-react';
-import type { Parcel, SendingMethod } from '@/types/database';
+import type { Parcel, SellerCategory, SendingMethod } from '@/types/database';
 import { formatPhoneDisplay } from '@/lib/constants';
 import { StorageImage } from '@/components/shared/StorageImage';
 import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
@@ -32,6 +37,7 @@ interface ParcelCardProps {
   onChanged?: () => void;
   selected?: boolean | undefined;
   onToggleSelect?: (() => void) | undefined;
+  sellerCategory?: SellerCategory | undefined;
 }
 
 function getMethodLabel(method: SendingMethod, sacco?: string | null): string {
@@ -56,7 +62,7 @@ const PAID_PILL = 'bg-emerald-600 text-white border-emerald-700';
 const NOT_PAID_PILL = 'bg-red-600 text-white border-red-700';
 const ON_DELIVERY_PILL = 'bg-amber-300 text-amber-950 border-amber-400';
 
-export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: ParcelCardProps) {
+export function ParcelCard({ parcel, onChanged, selected, onToggleSelect, sellerCategory = 1 }: ParcelCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -66,6 +72,9 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
   const showGoodsPaid = !awaiting && goodsPaid;
   const showFeeOnDelivery = awaiting || feeOnDelivery;
   const isPsvDriver = parcel.sending_method === 'psv_driver';
+  const isSelfDispatch = isCategory2SelfDispatchParcel(parcel, sellerCategory);
+  const targetName = isSelfDispatch ? getSelfDispatchTargetName(parcel) : 'Pata-Parcel';
+  const statusDisplay = getSellerParcelStatusDisplay(parcel);
 
   const setPayment = async (nextGoodsPaid: boolean, nextFeeStatus: 'paid' | 'pay_on_delivery') => {
     setBusy(true);
@@ -83,7 +92,14 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
     setBusy(false);
     setConfirmOpen(false);
     if (error) toast.error(error.message);
-    else { toast.success(`${parcel.buyer_name}'s parcel dispatched to Pata Parcel`); onChanged?.(); }
+    else {
+      toast.success(
+        isSelfDispatch
+          ? `Dispatched to ${targetName} — status changed to Sent`
+          : `${parcel.buyer_name}'s parcel Dispatched to Pata-Parcel`,
+      );
+      onChanged?.();
+    }
   };
 
   // Format WhatsApp link for Kenyan phone
@@ -126,9 +142,13 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
             {createdDate}
           </span>
         </div>
-        {awaiting && (
+        {awaiting ? (
           <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
             Awaiting verification
+          </span>
+        ) : (
+          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+            {statusDisplay.secondary ? `${statusDisplay.primary} · ${statusDisplay.secondary}` : statusDisplay.primary}
           </span>
         )}
       </div>
@@ -246,7 +266,8 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
             onClick={() => setConfirmOpen(true)}
             className="h-11 w-full bg-red-600 font-bold text-white hover:bg-red-700"
           >
-            <ShieldCheck className="mr-2 h-4 w-4" /> Verify Payment &amp; Dispatch
+            <ShieldCheck className="mr-2 h-4 w-4" />
+            {isSelfDispatch ? `Verify & Dispatch to ${targetName}` : 'Verify Payment & Dispatch'}
           </Button>
         )}
 
@@ -296,7 +317,18 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
                   </div>
 
                   <p className="text-[11px] text-muted-foreground">
-                    Dispatching marks the goods as <strong className="text-foreground">Paid</strong> and sends the parcel to Pata Parcel for processing.
+                    {isSelfDispatch ? (
+                      <>
+                        Dispatching marks the goods as <strong className="text-foreground">Paid</strong>, records{' '}
+                        <strong className="text-foreground">Dispatched to {targetName}</strong>, and sets the status to{' '}
+                        <strong className="text-foreground">Sent</strong> (no receipt upload required).
+                      </>
+                    ) : (
+                      <>
+                        Dispatching marks the goods as <strong className="text-foreground">Paid</strong> and sets the status to{' '}
+                        <strong className="text-foreground">Dispatched to Pata-Parcel</strong>.
+                      </>
+                    )}
                   </p>
                 </div>
               </AlertDialogDescription>
@@ -304,7 +336,7 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
             <AlertDialogFooter>
               <AlertDialogCancel disabled={busy}>Not yet</AlertDialogCancel>
               <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); void verifyAndDispatch(); }} className="bg-red-600 text-white hover:bg-red-700 font-bold">
-                Verified — Dispatch
+                {isSelfDispatch ? `Dispatch to ${targetName}` : 'Verified — Dispatch'}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -312,7 +344,11 @@ export function ParcelCard({ parcel, onChanged, selected, onToggleSelect }: Parc
 
         {/* Live Tracking Progress Bar */}
         <div className="pt-1">
-          <TrackingProgressBar status={parcel.tracking_status} />
+          <TrackingProgressBar
+            status={parcel.tracking_status}
+            sendingMethod={parcel.sending_method}
+            psvSacco={parcel.psv_sacco}
+          />
         </div>
 
         {/* Expandable Financial Details */}

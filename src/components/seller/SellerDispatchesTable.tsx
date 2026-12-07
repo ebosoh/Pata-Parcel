@@ -1,5 +1,10 @@
 import { useState, Fragment } from 'react';
-import { normalizeSaccoName } from '@/lib/constants';
+import { normalizeSaccoName, formatPhoneDisplay } from '@/lib/constants';
+import {
+  isCategory2SelfDispatchParcel,
+  getSelfDispatchTargetName,
+  getSellerParcelStatusDisplay,
+} from '@/lib/sellerCategories';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import {
@@ -37,13 +42,8 @@ import {
   ChevronDown,
   ChevronUp,
   MapPin,
-  Package,
-  Phone,
-  ShieldCheck,
-  AlertCircle,
 } from 'lucide-react';
-import type { Parcel, SendingMethod } from '@/types/database';
-import { formatPhoneDisplay } from '@/lib/constants';
+import type { Parcel, SellerCategory, SendingMethod } from '@/types/database';
 import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
 
 interface SellerDispatchesTableProps {
@@ -52,6 +52,7 @@ interface SellerDispatchesTableProps {
   selectedIds?: string[] | undefined;
   onToggleSelect?: ((id: string) => void) | undefined;
   onToggleSelectAll?: (() => void) | undefined;
+  sellerCategory?: SellerCategory | undefined;
 }
 
 function getMethodLabel(method: SendingMethod, sacco?: string | null): string {
@@ -72,47 +73,62 @@ function getMethodLabel(method: SendingMethod, sacco?: string | null): string {
   }
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
+function getStatusBadge(parcel: Parcel) {
+  const display = getSellerParcelStatusDisplay(parcel);
+  switch (parcel.tracking_status) {
     case 'awaiting_verification':
       return (
         <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700 text-[10px] font-semibold whitespace-nowrap">
           <Clock className="h-2.5 w-2.5 mr-1" />
-          Awaiting
+          {display.primary}
         </Badge>
       );
     case 'dispatched_to_pap':
       return (
         <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-700 text-[10px] font-semibold whitespace-nowrap">
           <Send className="h-2.5 w-2.5 mr-1" />
-          Dispatched to PAP
+          {display.primary}
         </Badge>
+      );
+    case 'sent':
+      return (
+        <div className="flex flex-col items-start gap-0.5">
+          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700 text-[10px] font-semibold whitespace-nowrap">
+            <CheckCircle2 className="h-2.5 w-2.5 mr-1" />
+            {display.primary}
+          </Badge>
+          {display.secondary && (
+            <span className="text-[10px] text-muted-foreground font-medium whitespace-nowrap">
+              {display.secondary}
+            </span>
+          )}
+        </div>
       );
     case 'sorting':
       return (
         <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-700 text-[10px] font-semibold whitespace-nowrap">
           <Clock className="h-2.5 w-2.5 mr-1" />
-          Sorting at PAP
+          {display.primary}
         </Badge>
       );
     case 'on_transit':
       return (
         <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-700 text-[10px] font-semibold whitespace-nowrap">
           <Truck className="h-2.5 w-2.5 mr-1" />
-          On Transit
+          {display.primary}
         </Badge>
       );
     case 'delivered':
       return (
         <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700 text-[10px] font-semibold whitespace-nowrap">
           <CheckCircle2 className="h-2.5 w-2.5 mr-1" />
-          Delivered
+          {display.primary}
         </Badge>
       );
     default:
       return (
         <Badge variant="outline" className="text-[10px] font-semibold whitespace-nowrap capitalize">
-          {status.replace(/_/g, ' ')}
+          {display.primary}
         </Badge>
       );
   }
@@ -124,6 +140,7 @@ export function SellerDispatchesTable({
   selectedIds = [],
   onToggleSelect,
   onToggleSelectAll,
+  sellerCategory = 1,
 }: SellerDispatchesTableProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmParcel, setConfirmParcel] = useState<Parcel | null>(null);
@@ -139,6 +156,9 @@ export function SellerDispatchesTable({
   };
 
   const handleVerifyAndDispatch = async (parcel: Parcel) => {
+    const isSelfDispatch = isCategory2SelfDispatchParcel(parcel, sellerCategory);
+    const targetName = isSelfDispatch ? getSelfDispatchTargetName(parcel) : 'Pata-Parcel';
+
     setBusyId(parcel.id);
     const { error } = await supabase.rpc('seller_verify_and_dispatch', { _parcel_id: parcel.id });
     setBusyId(null);
@@ -146,7 +166,11 @@ export function SellerDispatchesTable({
     if (error) {
       toast.error(error.message);
     } else {
-      toast.success(`${parcel.buyer_name}'s parcel dispatched to Pata Parcel`);
+      if (isSelfDispatch) {
+        toast.success(`Dispatched to ${targetName} — status changed to Sent`);
+      } else {
+        toast.success(`${parcel.buyer_name}'s parcel Dispatched to Pata-Parcel`);
+      }
       onChanged?.();
     }
   };
@@ -166,6 +190,15 @@ export function SellerDispatchesTable({
       onChanged?.();
     }
   };
+
+  const confirmIsSelfDispatch = confirmParcel
+    ? isCategory2SelfDispatchParcel(confirmParcel, sellerCategory)
+    : false;
+  const confirmTargetName = confirmParcel
+    ? confirmIsSelfDispatch
+      ? getSelfDispatchTargetName(confirmParcel)
+      : 'Pata-Parcel'
+    : 'Pata-Parcel';
 
   return (
     <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs">
@@ -201,7 +234,10 @@ export function SellerDispatchesTable({
               const feePaid = parcel.payment_status === 'paid';
               const showGoodsPaid = !awaiting && goodsPaid;
               const showFeePaid = !awaiting && feePaid;
-              const isPsvDriver = parcel.sending_method === 'psv_driver';
+              const isSelfDispatchRow = isCategory2SelfDispatchParcel(parcel, sellerCategory);
+              const rowTargetName = isSelfDispatchRow
+                ? getSelfDispatchTargetName(parcel)
+                : 'Pata-Parcel';
 
               const cleanPhone = parcel.buyer_phone.replace(/\D/g, '');
               const waPhone = cleanPhone.startsWith('0')
@@ -219,7 +255,6 @@ export function SellerDispatchesTable({
 
               const goodsVal = Number(parcel.goods_amount ?? 0);
               const feeVal = Number(parcel.total_sending_fee ?? 0);
-              const totalVal = goodsVal + (isPsvDriver || !feePaid ? 0 : feeVal);
 
               return (
                 <Fragment key={parcel.id}>
@@ -305,7 +340,7 @@ export function SellerDispatchesTable({
                     </TableCell>
 
                     <TableCell className="whitespace-nowrap">
-                      {getStatusBadge(parcel.tracking_status)}
+                      {getStatusBadge(parcel)}
                     </TableCell>
 
                     <TableCell className="text-right pr-4 whitespace-nowrap">
@@ -330,10 +365,11 @@ export function SellerDispatchesTable({
                             size="sm"
                             disabled={busyId === parcel.id}
                             onClick={() => setConfirmParcel(parcel)}
+                            title={`Dispatch to ${rowTargetName}`}
                             className="h-7 px-2 font-bold text-[11px] bg-red-600 text-white hover:bg-red-700"
                           >
                             <Send className="h-3 w-3 mr-1" />
-                            Dispatch
+                            {isSelfDispatchRow ? `Dispatch to ${rowTargetName}` : 'Dispatch'}
                           </Button>
                         )}
                         <AdminParcelControls parcel={parcel} onChanged={onChanged ?? (() => {})} compact />
@@ -351,7 +387,12 @@ export function SellerDispatchesTable({
                             <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-1.5">
                               Tracking Lifecycle
                             </span>
-                            <TrackingProgressBar status={parcel.tracking_status} compact />
+                            <TrackingProgressBar
+                              status={parcel.tracking_status}
+                              sendingMethod={parcel.sending_method}
+                              psvSacco={parcel.psv_sacco}
+                              compact
+                            />
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -442,35 +483,47 @@ export function SellerDispatchesTable({
         onPageSizeChange={pagination.setPageSize}
       />
 
-      {/* Confirmation Dialog for Dispatch to PAP */}
+      {/* Confirmation Dialog for Dispatch */}
       {confirmParcel && (
         <AlertDialog open={!!confirmParcel} onOpenChange={(open) => !open && setConfirmParcel(null)}>
           <AlertDialogContent className="max-w-md">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
                 <Truck className="h-5 w-5 text-primary" />
-                Dispatch parcel to Pata Parcel?
+                Dispatch parcel to {confirmTargetName}?
               </AlertDialogTitle>
-              <AlertDialogDescription className="space-y-2 text-xs text-foreground">
-                <p>
-                  You are sending <strong>{confirmParcel.buyer_name}</strong>'s parcel (
-                  <span className="font-mono font-bold">{confirmParcel.reference_number}</span>) to the
-                  Pata Parcel sorting hub.
-                </p>
-                <div className="rounded-lg bg-muted/60 p-2.5 space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Goods payment:</span>
-                    <span className="font-bold">{confirmParcel.goods_paid ? 'Paid' : 'Unpaid'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sending fee:</span>
-                    <span className="font-bold">
-                      {confirmParcel.sending_method === 'psv_driver'
-                        ? 'Paid to driver on delivery'
-                        : confirmParcel.payment_status === 'paid'
-                        ? 'Paid'
-                        : 'Pay on delivery'}
-                    </span>
+              <AlertDialogDescription asChild>
+                <div className="space-y-2 text-xs text-foreground">
+                  {confirmIsSelfDispatch ? (
+                    <p>
+                      You are self-dispatching <strong>{confirmParcel.buyer_name}</strong>'s parcel (
+                      <span className="font-mono font-bold">{confirmParcel.reference_number}</span>) to{' '}
+                      <strong>{confirmTargetName}</strong>. It will be recorded as{' '}
+                      <strong>Dispatched to {confirmTargetName}</strong> and marked as{' '}
+                      <strong>Sent</strong> (no receipt upload required).
+                    </p>
+                  ) : (
+                    <p>
+                      You are sending <strong>{confirmParcel.buyer_name}</strong>'s parcel (
+                      <span className="font-mono font-bold">{confirmParcel.reference_number}</span>) to
+                      Pata-Parcel. Status will change to <strong>Dispatched to Pata-Parcel</strong>.
+                    </p>
+                  )}
+                  <div className="rounded-lg bg-muted/60 p-2.5 space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Goods payment:</span>
+                      <span className="font-bold">{confirmParcel.goods_paid ? 'Paid' : 'Unpaid'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Sending fee:</span>
+                      <span className="font-bold">
+                        {confirmParcel.sending_method === 'psv_driver'
+                          ? 'Paid to driver on delivery'
+                          : confirmParcel.payment_status === 'paid'
+                          ? 'Paid'
+                          : 'Pay on delivery'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </AlertDialogDescription>
@@ -482,7 +535,7 @@ export function SellerDispatchesTable({
                 onClick={() => handleVerifyAndDispatch(confirmParcel)}
                 className="bg-red-600 text-white font-bold hover:bg-red-700"
               >
-                Verified — Dispatch
+                {confirmIsSelfDispatch ? `Dispatch to ${confirmTargetName}` : 'Verified — Dispatch'}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

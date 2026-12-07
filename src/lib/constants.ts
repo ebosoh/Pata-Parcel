@@ -459,10 +459,11 @@ export function filterTowns(query: string, townsList: readonly string[] | string
 // Tracking stages for progress bar
 export const TRACKING_STAGES = [
   { key: 'awaiting_verification', label: 'Awaiting Payment Verification', step: 0 },
-  { key: 'dispatched_to_pap', label: 'Dispatched to PAP', step: 1 },
+  { key: 'dispatched_to_pap', label: 'Dispatched to Pata-Parcel', step: 1 },
   { key: 'sorting', label: 'Sorting', step: 2 },
   { key: 'on_transit', label: 'On Transit', step: 3 },
   { key: 'delivered', label: 'Delivered', step: 4 },
+  { key: 'sent', label: 'Sent (Self-Dispatch)', step: 4 },
 ] as const;
 
 // Kenyan phone number regex (07XX or 01XX, 10 digits)

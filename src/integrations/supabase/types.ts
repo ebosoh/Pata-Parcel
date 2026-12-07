@@ -405,6 +405,7 @@ export type Database = {
           phone: string
           profile_picture_url: string | null
           role: string
+          seller_category: number
           updated_at: string
         }
         ComputedFields: never
@@ -419,6 +420,7 @@ export type Database = {
           phone?: string
           profile_picture_url?: string | null
           role?: string
+          seller_category?: number
           updated_at?: string
         }
         Update: {
@@ -432,6 +434,7 @@ export type Database = {
           phone?: string
           profile_picture_url?: string | null
           role?: string
+          seller_category?: number
           updated_at?: string
         }
         Relationships: []
@@ -502,6 +505,10 @@ export type Database = {
         }[]
       }
       admin_remove_staff: { Args: { _user_id: string }; Returns: undefined }
+      admin_set_seller_category: {
+        Args: { _seller_id: string; _category: number }
+        Returns: Json
+      }
       admin_set_staff_role: {
         Args: { _email: string; _role: Database["public"]["Enums"]["app_role"] }
         Returns: undefined

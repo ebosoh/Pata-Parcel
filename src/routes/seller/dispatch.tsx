@@ -9,7 +9,14 @@ import { ParcelCard } from '@/components/seller/ParcelCard';
 import { SellerDispatchesTable } from '@/components/seller/SellerDispatchesTable';
 import { DispatchForm } from '@/components/seller/DispatchForm';
 import { DispatchPrintModal } from '@/components/seller/DispatchPrintModal';
+import {
+  normalizeSellerCategory,
+  getCategory2ParcelTable,
+  getSelfDispatchTargetName,
+  type Category2Tab,
+} from '@/lib/sellerCategories';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
@@ -22,21 +29,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogTrigger 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog';
-import { 
-  Plus, 
-  Search, 
-  Package, 
-  RefreshCw, 
-  Clock, 
-  Truck, 
-  CheckCircle, 
+import {
+  Plus,
+  Search,
+  Package,
+  RefreshCw,
+  Clock,
+  Truck,
+  CheckCircle,
   AlertCircle,
   Store,
   ArrowRight,
@@ -44,9 +51,10 @@ import {
   LayoutGrid,
   Table2,
   Send,
-  Loader2
+  Loader2,
+  MapPin,
+  Layers,
 } from 'lucide-react';
-import type { TrackingStatus } from '@/types/database';
 
 export const Route = createFileRoute('/seller/dispatch')({
   head: () => ({
@@ -68,37 +76,63 @@ function SellerDispatchPage() {
   const { user, profile, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
-  const { 
-    parcels, 
-    destinations, 
-    loading: parcelsLoading, 
-    error: parcelsError, 
-    createParcel, 
-    refetch 
+  const sellerCategory = normalizeSellerCategory(profile?.seller_category);
+  const isCategory2 = sellerCategory === 2;
+
+  const {
+    parcels,
+    destinations,
+    loading: parcelsLoading,
+    error: parcelsError,
+    createParcel,
+    refetch,
   } = useParcels(user?.id);
 
-  // UI state
+  // Category 1 UI state
   const [activeTab, setActiveTab] = useState<'pending' | 'dispatched'>('dispatched');
   const [hasUserSelectedTab, setHasUserSelectedTab] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+
+  // Category 2 UI state: Pickup Point | Self Dispatch | All
+  const [cat2Tab, setCat2Tab] = useState<Category2Tab>('all');
+  const [hasUserSelectedCat2Tab, setHasUserSelectedCat2Tab] = useState(false);
+  const [cat2AllFilter, setCat2AllFilter] = useState<'all' | 'sent' | 'dispatched_to_pap' | 'delivered'>('all');
+
+  // Shared selection & modal state
   const [selectedPendingIds, setSelectedPendingIds] = useState<string[]>([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [bulkDispatching, setBulkDispatching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [viewMode, setViewMode] = useState<'card' | 'table'>(() => {
+
+  const [cat1ViewMode, setCat1ViewMode] = useState<'card' | 'table'>(() => {
     if (typeof window !== 'undefined') {
       return (localStorage.getItem('seller_dispatch_view_mode') as 'card' | 'table') || 'card';
     }
     return 'card';
   });
+  const [cat2ViewMode, setCat2ViewMode] = useState<'card' | 'table'>(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('seller_cat2_dispatch_view_mode') as 'card' | 'table') || 'table';
+    }
+    return 'table';
+  });
+
+  const viewMode = isCategory2 ? cat2ViewMode : cat1ViewMode;
 
   const handleSetViewMode = (mode: 'card' | 'table') => {
-    setViewMode(mode);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('seller_dispatch_view_mode', mode);
+    if (isCategory2) {
+      setCat2ViewMode(mode);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('seller_cat2_dispatch_view_mode', mode);
+      }
+    } else {
+      setCat1ViewMode(mode);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('seller_dispatch_view_mode', mode);
+      }
     }
   };
 
@@ -115,42 +149,111 @@ function SellerDispatchPage() {
     setRefreshing(false);
   };
 
-  // Quick stats
+  // Category 1 Quick stats
   const stats = useMemo(() => {
     const total = parcels.length;
-    const awaiting = parcels.filter(p => p.tracking_status === 'awaiting_verification').length;
+    const awaiting = parcels.filter((p) => p.tracking_status === 'awaiting_verification').length;
     const dispatched = total - awaiting;
-    const sorting = parcels.filter(p => p.tracking_status === 'sorting').length;
-    const onTransit = parcels.filter(p => p.tracking_status === 'on_transit').length;
-    const delivered = parcels.filter(p => p.tracking_status === 'delivered').length;
+    const sorting = parcels.filter((p) => p.tracking_status === 'sorting').length;
+    const onTransit = parcels.filter((p) => p.tracking_status === 'on_transit').length;
+    const delivered = parcels.filter((p) => p.tracking_status === 'delivered').length;
     return { total, awaiting, dispatched, sorting, onTransit, delivered };
   }, [parcels]);
 
-  // Default to Pending tab on initial load if there are orders awaiting verification/dispatch
+  // Category 2 Quick stats across Pickup Point, Self Dispatch, and All tables
+  const cat2Stats = useMemo(() => {
+    let pickupQueue = 0;
+    let selfDispatchQueue = 0;
+    let exited = 0;
+    let sent = 0;
+    let dispatchedToPap = 0;
+    let delivered = 0;
+
+    parcels.forEach((p) => {
+      const bucket = getCategory2ParcelTable(p);
+      if (bucket === 'pickup_point') {
+        pickupQueue += 1;
+      } else if (bucket === 'self_dispatch') {
+        selfDispatchQueue += 1;
+      } else {
+        exited += 1;
+        if (p.tracking_status === 'sent') sent += 1;
+        if (p.tracking_status === 'dispatched_to_pap') dispatchedToPap += 1;
+        if (p.tracking_status === 'delivered') delivered += 1;
+      }
+    });
+
+    return {
+      total: parcels.length,
+      pickupQueue,
+      selfDispatchQueue,
+      awaitingTotal: pickupQueue + selfDispatchQueue,
+      exited,
+      sent,
+      dispatchedToPap,
+      delivered,
+    };
+  }, [parcels]);
+
+  // Default to Pending tab on initial load for Category 1 if orders await dispatch
   useEffect(() => {
-    if (!parcelsLoading && !hasUserSelectedTab) {
+    if (!isCategory2 && !parcelsLoading && !hasUserSelectedTab) {
       setActiveTab(stats.awaiting > 0 ? 'pending' : 'dispatched');
     }
-  }, [parcelsLoading, hasUserSelectedTab, stats.awaiting]);
+  }, [isCategory2, parcelsLoading, hasUserSelectedTab, stats.awaiting]);
+
+  // Default to Pickup Point or Self Dispatch table on initial load for Category 2 if orders await dispatch
+  useEffect(() => {
+    if (isCategory2 && !parcelsLoading && !hasUserSelectedCat2Tab) {
+      if (cat2Stats.pickupQueue > 0) {
+        setCat2Tab('pickup_point');
+      } else if (cat2Stats.selfDispatchQueue > 0) {
+        setCat2Tab('self_dispatch');
+      } else {
+        setCat2Tab('all');
+      }
+    }
+  }, [isCategory2, parcelsLoading, hasUserSelectedCat2Tab, cat2Stats.pickupQueue, cat2Stats.selfDispatchQueue]);
 
   const handleSelectTab = (tab: 'pending' | 'dispatched') => {
     setHasUserSelectedTab(true);
     setActiveTab(tab);
+    setSelectedPendingIds([]);
   };
+
+  const handleSelectCat2Tab = (tab: Category2Tab) => {
+    setHasUserSelectedCat2Tab(true);
+    setCat2Tab(tab);
+    setSelectedPendingIds([]);
+  };
+
+  const isQueueTabActive = isCategory2
+    ? cat2Tab === 'pickup_point' || cat2Tab === 'self_dispatch'
+    : activeTab === 'pending';
 
   // Filtered parcels
   const filteredParcels = useMemo(() => {
     return parcels.filter((p) => {
-      const isPending = p.tracking_status === 'awaiting_verification';
-      if (activeTab === 'pending' && !isPending) {
-        return false;
-      }
-      if (activeTab === 'dispatched') {
-        if (isPending) return false;
-        if (selectedStatus !== 'all' && p.tracking_status !== selectedStatus) {
+      if (isCategory2) {
+        const bucket = getCategory2ParcelTable(p);
+        if (bucket !== cat2Tab) return false;
+
+        if (cat2Tab === 'all' && cat2AllFilter !== 'all') {
+          if (p.tracking_status !== cat2AllFilter) return false;
+        }
+      } else {
+        const isPending = p.tracking_status === 'awaiting_verification';
+        if (activeTab === 'pending' && !isPending) {
           return false;
         }
+        if (activeTab === 'dispatched') {
+          if (isPending) return false;
+          if (selectedStatus !== 'all' && p.tracking_status !== selectedStatus) {
+            return false;
+          }
+        }
       }
+
       // Query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -158,21 +261,22 @@ function SellerDispatchPage() {
         const matchPhone = p.buyer_phone?.includes(q);
         const matchDest = p.destination?.toLowerCase().includes(q);
         const matchRef = p.reference_number?.toLowerCase().includes(q);
-        return matchName || matchPhone || matchDest || matchRef;
+        const matchSacco = p.psv_sacco?.toLowerCase().includes(q);
+        return matchName || matchPhone || matchDest || matchRef || matchSacco;
       }
       return true;
     });
-  }, [parcels, activeTab, selectedStatus, searchQuery]);
+  }, [parcels, isCategory2, cat2Tab, cat2AllFilter, activeTab, selectedStatus, searchQuery]);
 
-  // Keep selectedPendingIds in sync with visible pending parcels
+  // Keep selectedPendingIds in sync with visible queued parcels
   useEffect(() => {
-    if (activeTab !== 'pending') {
+    if (!isQueueTabActive) {
       setSelectedPendingIds([]);
       return;
     }
     const validIds = new Set(filteredParcels.map((p) => p.id));
     setSelectedPendingIds((prev) => prev.filter((id) => validIds.has(id)));
-  }, [activeTab, filteredParcels]);
+  }, [isQueueTabActive, filteredParcels]);
 
   const handleToggleSelectPending = (id: string) => {
     setSelectedPendingIds((prev) =>
@@ -189,11 +293,13 @@ function SellerDispatchPage() {
   };
 
   const bulkTargetParcels = useMemo(() => {
-    if (activeTab !== 'pending') return [];
+    if (!isQueueTabActive) return [];
     return selectedPendingIds.length > 0
       ? filteredParcels.filter((p) => selectedPendingIds.includes(p.id))
       : filteredParcels;
-  }, [activeTab, filteredParcels, selectedPendingIds]);
+  }, [isQueueTabActive, filteredParcels, selectedPendingIds]);
+
+  const isCat2SelfDispatchBulk = isCategory2 && cat2Tab === 'self_dispatch';
 
   const handleConfirmBulkDispatch = async () => {
     if (bulkTargetParcels.length === 0) return;
@@ -209,7 +315,18 @@ function SellerDispatchPage() {
     const failed = results.filter((r) => r.error);
     const succeededCount = results.length - failed.length;
     if (succeededCount > 0) {
-      toast.success(`${succeededCount} parcel${succeededCount === 1 ? '' : 's'} dispatched to Pata Parcel`);
+      if (isCat2SelfDispatchBulk) {
+        if (succeededCount === 1 && bulkTargetParcels[0]) {
+          const targetSacco = getSelfDispatchTargetName(bulkTargetParcels[0]);
+          toast.success(`Dispatched to ${targetSacco} — status changed to Sent`);
+        } else {
+          toast.success(`${succeededCount} parcels dispatched to SACCOs — status changed to Sent`);
+        }
+      } else {
+        toast.success(
+          `${succeededCount} parcel${succeededCount === 1 ? '' : 's'} Dispatched to Pata-Parcel`,
+        );
+      }
       setSelectedPendingIds([]);
       await refetch();
     }
@@ -222,7 +339,7 @@ function SellerDispatchPage() {
 
   return (
     <AppShell role="seller">
-      <div className="space-y-4 max-w-3xl mx-auto">
+      <div className={`space-y-4 mx-auto ${viewMode === 'table' || isCategory2 ? 'max-w-5xl' : 'max-w-3xl'}`}>
         {/* Profile Completion Reminder Banner */}
         {!isProfileComplete && !authLoading && (
           <div className="flex items-center justify-between rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-amber-900 dark:text-amber-200">
@@ -246,11 +363,20 @@ function SellerDispatchPage() {
         {/* Top Header & New Dispatch Action */}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold text-foreground">
-              {profile?.business_name || 'My Dispatches'}
-            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="truncate text-xl font-bold text-foreground">
+                {profile?.business_name || 'My Dispatches'}
+              </h1>
+              {isCategory2 && (
+                <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-300/60 dark:border-purple-700/60 text-[10px] py-0 px-2 font-semibold">
+                  Category 2 · Pickup Point &amp; Self Dispatch
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">
-              {stats.total} total {stats.total === 1 ? 'parcel' : 'parcels'} sent through Pata Parcel
+              {isCategory2
+                ? `${stats.total} total ${stats.total === 1 ? 'parcel' : 'parcels'} · Pickup Point to Pata-Parcel & Self Dispatch to SACCOs`
+                : `${stats.total} total ${stats.total === 1 ? 'parcel' : 'parcels'} sent through Pata Parcel`}
             </p>
           </div>
 
@@ -292,47 +418,200 @@ function SellerDispatchPage() {
           </div>
         </div>
 
-        {stats.awaiting > 0 && activeTab !== 'pending' && (
+        {/* Category 1 Awaiting Alert Banner */}
+        {!isCategory2 && stats.awaiting > 0 && activeTab !== 'pending' && (
           <button
             type="button"
             onClick={() => handleSelectTab('pending')}
-            className="flex w-full items-center justify-between gap-2 rounded-xl bg-red-600 p-3 text-left text-sm font-bold text-white"
+            className="flex w-full items-center justify-between gap-2 rounded-xl bg-red-600 p-3 text-left text-sm font-bold text-white cursor-pointer"
           >
             <span>{stats.awaiting} {stats.awaiting === 1 ? 'order' : 'orders'} awaiting payment verification</span>
             <span className="shrink-0 rounded-md bg-white/20 px-2 py-1 text-xs">View</span>
           </button>
         )}
 
-        {/* Primary Tabs: Pending vs Dispatched */}
-        <div className="grid grid-cols-2 gap-1.5 bg-muted/60 p-1 rounded-xl border border-border/60">
+        {/* Category 2 Awaiting Alert Banner when viewing All table */}
+        {isCategory2 && cat2Stats.awaitingTotal > 0 && cat2Tab === 'all' && (
           <button
             type="button"
-            onClick={() => handleSelectTab('pending')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'pending'
-                ? 'bg-background text-primary shadow-sm font-bold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            onClick={() =>
+              handleSelectCat2Tab(cat2Stats.pickupQueue > 0 ? 'pickup_point' : 'self_dispatch')
+            }
+            className="flex w-full items-center justify-between gap-2 rounded-xl bg-red-600 p-3 text-left text-sm font-bold text-white cursor-pointer"
           >
-            <Clock className="h-3.5 w-3.5 shrink-0" />
-            <span>Pending ({stats.awaiting})</span>
+            <span>
+              {cat2Stats.pickupQueue > 0 ? `${cat2Stats.pickupQueue} Pickup Point` : ''}
+              {cat2Stats.pickupQueue > 0 && cat2Stats.selfDispatchQueue > 0 ? ' · ' : ''}
+              {cat2Stats.selfDispatchQueue > 0 ? `${cat2Stats.selfDispatchQueue} Self Dispatch` : ''}{' '}
+              {cat2Stats.awaitingTotal === 1 ? 'parcel' : 'parcels'} queued for dispatch
+            </span>
+            <span className="shrink-0 rounded-md bg-white/20 px-2 py-1 text-xs">Open Queue</span>
           </button>
-          <button
-            type="button"
-            onClick={() => handleSelectTab('dispatched')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'dispatched'
-                ? 'bg-background text-primary shadow-sm font-bold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Truck className="h-3.5 w-3.5 shrink-0" />
-            <span>Dispatched ({stats.dispatched})</span>
-          </button>
-        </div>
+        )}
 
-        {/* Quick KPI Stat Pills (within Dispatched) */}
-        {activeTab === 'dispatched' && (
+        {/* Primary Tabs */}
+        {isCategory2 ? (
+          <div className="grid grid-cols-3 gap-1.5 bg-muted/60 p-1 rounded-xl border border-border/60">
+            <button
+              type="button"
+              onClick={() => handleSelectCat2Tab('pickup_point')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                cat2Tab === 'pickup_point'
+                  ? 'bg-background text-primary shadow-sm font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Pickup Point ({cat2Stats.pickupQueue})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectCat2Tab('self_dispatch')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                cat2Tab === 'self_dispatch'
+                  ? 'bg-background text-primary shadow-sm font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Truck className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Self Dispatch ({cat2Stats.selfDispatchQueue})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectCat2Tab('all')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                cat2Tab === 'all'
+                  ? 'bg-background text-primary shadow-sm font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">All ({cat2Stats.exited})</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-1.5 bg-muted/60 p-1 rounded-xl border border-border/60">
+            <button
+              type="button"
+              onClick={() => handleSelectTab('pending')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === 'pending'
+                  ? 'bg-background text-primary shadow-sm font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span>Pending ({stats.awaiting})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab('dispatched')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === 'dispatched'
+                  ? 'bg-background text-primary shadow-sm font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Truck className="h-3.5 w-3.5 shrink-0" />
+              <span>Dispatched ({stats.dispatched})</span>
+            </button>
+          </div>
+        )}
+
+        {/* Category 2 Table Context Subtitle */}
+        {isCategory2 && (
+          <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            {cat2Tab === 'pickup_point' && (
+              <span>
+                <strong className="text-foreground">Pickup Point Table:</strong> Buyer orders where{' '}
+                <strong>Pickup point</strong> was chosen. Dispatching changes status to{' '}
+                <strong className="text-foreground">Dispatched to Pata-Parcel</strong> and moves them to the{' '}
+                <strong className="text-foreground">All</strong> table.
+              </span>
+            )}
+            {cat2Tab === 'self_dispatch' && (
+              <span>
+                <strong className="text-foreground">Self Dispatch Table:</strong> Buyer orders for all other SACCOs and couriers. Dispatching records{' '}
+                <strong className="text-foreground">Dispatched to &#123;SACCO&#125;</strong>, sets status to{' '}
+                <strong className="text-foreground">Sent</strong> (no receipt scan required), and moves them to the{' '}
+                <strong className="text-foreground">All</strong> table.
+              </span>
+            )}
+            {cat2Tab === 'all' && (
+              <span>
+                <strong className="text-foreground">All Table:</strong> Completed dispatches exited from{' '}
+                <strong>Self Dispatch</strong> (<strong className="text-foreground">Sent</strong>) and{' '}
+                <strong>Pickup Point</strong> (<strong className="text-foreground">Dispatched to Pata-Parcel</strong>).
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Quick KPI Stat Pills (Category 2 All Table) */}
+        {isCategory2 && cat2Tab === 'all' && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button
+              type="button"
+              onClick={() => setCat2AllFilter('all')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                cat2AllFilter === 'all'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{cat2Stats.exited}</span>
+              <span className="text-[10px] font-medium leading-tight">All</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCat2AllFilter('sent')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                cat2AllFilter === 'sent'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{cat2Stats.sent}</span>
+              <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
+                <CheckCircle className="h-2.5 w-2.5" /> Sent (SACCOs)
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCat2AllFilter('dispatched_to_pap')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                cat2AllFilter === 'dispatched_to_pap'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{cat2Stats.dispatchedToPap}</span>
+              <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
+                <Send className="h-2.5 w-2.5" /> Dispatched to Pata-Parcel
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCat2AllFilter('delivered')}
+              className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                cat2AllFilter === 'delivered'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card border-border/80 text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span className="text-base font-extrabold">{cat2Stats.delivered}</span>
+              <span className="text-[10px] font-medium leading-tight flex items-center gap-0.5">
+                <CheckCircle className="h-2.5 w-2.5" /> Delivered
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* Quick KPI Stat Pills (Category 1 Dispatched) */}
+        {!isCategory2 && activeTab === 'dispatched' && (
           <div className="grid grid-cols-4 gap-2">
             <button
               onClick={() => setSelectedStatus('all')}
@@ -395,7 +674,7 @@ function SellerDispatchPage() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search by buyer, phone, town..."
+              placeholder="Search by buyer, phone, town, SACCO..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 h-10 text-sm"
@@ -458,8 +737,8 @@ function SellerDispatchPage() {
           </div>
         )}
 
-        {/* Bulk Selection & Dispatch Bar (Pending tab) */}
-        {activeTab === 'pending' && !parcelsLoading && filteredParcels.length > 0 && (
+        {/* Bulk Selection & Dispatch Bar (Queue tabs) */}
+        {isQueueTabActive && !parcelsLoading && filteredParcels.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-card p-2.5 rounded-xl border border-border/80">
             <div className="flex items-center gap-2">
               <Checkbox
@@ -491,8 +770,12 @@ function SellerDispatchPage() {
               )}
               <span>
                 {selectedPendingIds.length > 0 && selectedPendingIds.length < filteredParcels.length
-                  ? `Dispatch Selected (${selectedPendingIds.length})`
-                  : `Dispatch All (${selectedPendingIds.length > 0 ? selectedPendingIds.length : filteredParcels.length})`}
+                  ? isCat2SelfDispatchBulk
+                    ? `Dispatch Selected to SACCOs (${selectedPendingIds.length})`
+                    : `Dispatch Selected to Pata-Parcel (${selectedPendingIds.length})`
+                  : isCat2SelfDispatchBulk
+                    ? `Dispatch All to SACCOs (${selectedPendingIds.length > 0 ? selectedPendingIds.length : filteredParcels.length})`
+                    : `Dispatch All to Pata-Parcel (${selectedPendingIds.length > 0 ? selectedPendingIds.length : filteredParcels.length})`}
               </span>
             </Button>
           </div>
@@ -511,18 +794,30 @@ function SellerDispatchPage() {
             <h2 className="font-semibold text-foreground text-sm">
               {searchQuery
                 ? 'No parcels match your search'
-                : activeTab === 'pending'
-                  ? 'No pending parcels'
-                  : 'No dispatched parcels yet'}
+                : isCategory2
+                  ? cat2Tab === 'pickup_point'
+                    ? 'No Pickup Point parcels in queue'
+                    : cat2Tab === 'self_dispatch'
+                      ? 'No Self Dispatch parcels in queue'
+                      : 'No completed dispatches in All yet'
+                  : activeTab === 'pending'
+                    ? 'No pending parcels'
+                    : 'No dispatched parcels yet'}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-              {searchQuery 
-                ? 'Try a different buyer name, phone number, or destination.'
-                : activeTab === 'pending'
-                  ? 'Buyer orders awaiting payment verification and dispatch will appear here.'
-                  : 'Finished your live sell show? Click "New Dispatch" to send packages to Pata Parcel!'}
+              {searchQuery
+                ? 'Try a different buyer name, phone number, SACCO, or destination.'
+                : isCategory2
+                  ? cat2Tab === 'pickup_point'
+                    ? 'When buyers choose Pickup point, their parcels queue here for dispatch to Pata-Parcel.'
+                    : cat2Tab === 'self_dispatch'
+                      ? 'When buyers choose any other SACCO, their parcels queue here for you to self-dispatch.'
+                      : 'Once parcels are marked Sent or Dispatched to Pata-Parcel, they exit here.'
+                  : activeTab === 'pending'
+                    ? 'Buyer orders awaiting payment verification and dispatch will appear here.'
+                    : 'Finished your live sell show? Click "New Dispatch" to send packages to Pata Parcel!'}
             </p>
-            {!searchQuery && activeTab === 'dispatched' && (
+            {!searchQuery && ((!isCategory2 && activeTab === 'dispatched') || (isCategory2 && cat2Tab === 'all')) && (
               <Button
                 onClick={() => setIsNewDialogOpen(true)}
                 className="mt-4 font-bold bg-primary text-primary-foreground"
@@ -531,7 +826,7 @@ function SellerDispatchPage() {
                 Dispatch First Parcel
               </Button>
             )}
-            {!searchQuery && activeTab === 'pending' && stats.dispatched > 0 && (
+            {!searchQuery && !isCategory2 && activeTab === 'pending' && stats.dispatched > 0 && (
               <Button
                 variant="outline"
                 onClick={() => handleSelectTab('dispatched')}
@@ -540,14 +835,24 @@ function SellerDispatchPage() {
                 View Dispatched ({stats.dispatched})
               </Button>
             )}
+            {!searchQuery && isCategory2 && (cat2Tab === 'pickup_point' || cat2Tab === 'self_dispatch') && cat2Stats.exited > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => handleSelectCat2Tab('all')}
+                className="mt-4 font-semibold"
+              >
+                View All Table ({cat2Stats.exited})
+              </Button>
+            )}
           </div>
         ) : viewMode === 'table' ? (
           <SellerDispatchesTable
             parcels={filteredParcels}
             onChanged={refetch}
-            selectedIds={activeTab === 'pending' ? selectedPendingIds : undefined}
-            onToggleSelect={activeTab === 'pending' ? handleToggleSelectPending : undefined}
-            onToggleSelectAll={activeTab === 'pending' ? handleToggleSelectAllPending : undefined}
+            selectedIds={isQueueTabActive ? selectedPendingIds : undefined}
+            onToggleSelect={isQueueTabActive ? handleToggleSelectPending : undefined}
+            onToggleSelectAll={isQueueTabActive ? handleToggleSelectAllPending : undefined}
+            sellerCategory={sellerCategory}
           />
         ) : (
           <div className="space-y-3">
@@ -556,8 +861,9 @@ function SellerDispatchPage() {
                 key={parcel.id}
                 parcel={parcel}
                 onChanged={refetch}
-                selected={activeTab === 'pending' ? selectedPendingIds.includes(parcel.id) : undefined}
-                onToggleSelect={activeTab === 'pending' ? () => handleToggleSelectPending(parcel.id) : undefined}
+                selected={isQueueTabActive ? selectedPendingIds.includes(parcel.id) : undefined}
+                onToggleSelect={isQueueTabActive ? () => handleToggleSelectPending(parcel.id) : undefined}
+                sellerCategory={sellerCategory}
               />
             ))}
           </div>
@@ -568,10 +874,18 @@ function SellerDispatchPage() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Dispatch {bulkTargetParcels.length} parcel{bulkTargetParcels.length === 1 ? '' : 's'} to Pata Parcel?
+                {isCat2SelfDispatchBulk
+                  ? bulkTargetParcels.length === 1 && bulkTargetParcels[0]
+                    ? `Dispatch parcel to ${getSelfDispatchTargetName(bulkTargetParcels[0])}?`
+                    : `Self-dispatch ${bulkTargetParcels.length} parcels to their SACCOs?`
+                  : `Dispatch ${bulkTargetParcels.length} parcel${bulkTargetParcels.length === 1 ? '' : 's'} to Pata-Parcel?`}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                This will mark {bulkTargetParcels.length === 1 ? 'this order' : `these ${bulkTargetParcels.length} orders`} as verified and dispatch {bulkTargetParcels.length === 1 ? 'it' : 'them'} to the Pata Parcel incoming queue.
+                {isCat2SelfDispatchBulk
+                  ? bulkTargetParcels.length === 1 && bulkTargetParcels[0]
+                    ? `This will record Dispatched to ${getSelfDispatchTargetName(bulkTargetParcels[0])}, change the status to Sent without requiring a receipt scan, and move the parcel to the All table.`
+                    : `This will dispatch these ${bulkTargetParcels.length} orders to their chosen SACCOs, change their status to Sent without requiring receipt uploads, and move them to the All table.`
+                  : `This will mark ${bulkTargetParcels.length === 1 ? 'this order' : `these ${bulkTargetParcels.length} orders`} as verified, set status to Dispatched to Pata-Parcel, and move ${bulkTargetParcels.length === 1 ? 'it' : 'them'} to ${isCategory2 ? 'the All table and ' : ''}the Pata-Parcel incoming queue.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

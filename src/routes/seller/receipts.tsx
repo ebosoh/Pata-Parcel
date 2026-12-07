@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SENDING_METHODS, SACCO_NAMES } from '@/lib/constants';
+import { normalizeSellerCategory } from '@/lib/sellerCategories';
 import { matchesSaccoName, sortReceipts } from '@/lib/receiptFilters';
 import type { ParcelReceipt } from '@/types/database';
 
@@ -361,7 +362,9 @@ function SellerReceiptsPage() {
                 : 'No receipts uploaded yet'}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-              Once Pata Parcel staff dispatches your parcels at the courier or SACCO office, they will photograph the receipts and upload them here.
+              {normalizeSellerCategory(profile?.seller_category) === 2 && !filtersActive
+                ? 'Category 2 Self-Dispatch parcels are marked as Sent directly and do not require scanning or uploading receipts.'
+                : 'Once Pata Parcel staff dispatches your parcels at the courier or SACCO office, they will photograph the receipts and upload them here.'}
             </p>
           </div>
         ) : (

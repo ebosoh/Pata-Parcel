@@ -21,6 +21,12 @@ import { SellerDispatchesTable } from '@/components/seller/SellerDispatchesTable
 import { AdminSellerProfileEditor } from '@/components/seller/AdminSellerProfileEditor';
 import { AdminSellerActivation } from '@/components/seller/AdminSellerActivation';
 import {
+  AdminSellerCategoryCard,
+  AdminSellerCategoriesDialog,
+  SellerCategoryBadge,
+} from '@/components/seller/AdminSellerCategoryManager';
+import { normalizeSellerCategory } from '@/lib/sellerCategories';
+import {
   Store,
   Search,
   Phone,
@@ -43,6 +49,7 @@ import {
   Clock,
   ShieldCheck,
   FileText,
+  Layers,
 } from 'lucide-react';
 import { BUSINESS_TYPES, formatPhoneDisplay } from '@/lib/constants';
 import type { Parcel } from '@/types/database';
@@ -104,8 +111,10 @@ export function AdminSellersPage() {
   // Filters and Sorting
   const [searchQuery, setSearchQuery] = useState('');
   const [businessTypeFilter, setBusinessTypeFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | '1' | '2'>('all');
   const [activityFilter, setActivityFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [sortBy, setSortBy] = useState<SellerSortOption>('parcels_desc');
+  const [categoriesDialogOpen, setCategoriesDialogOpen] = useState(false);
 
   // Selected Seller Profile View
   const [selectedSeller, setSelectedSeller] = useState<SellerProfileItem | null>(null);
@@ -150,7 +159,7 @@ export function AdminSellersPage() {
         if (!p.seller_id) return;
         const current = parcelMap.get(p.seller_id) || { total: 0, delivered: 0, revenue: 0 };
         current.total += 1;
-        if (p.tracking_status === 'delivered') {
+        if (p.tracking_status === 'delivered' || p.tracking_status === 'sent') {
           current.delivered += 1;
         }
         current.revenue += Number(p.total_sending_fee || 0);
@@ -177,6 +186,7 @@ export function AdminSellersPage() {
           order_link_code: s.order_link_code,
           profile_picture_url: s.profile_picture_url,
           role: s.role,
+          seller_category: normalizeSellerCategory((s as { seller_category?: unknown }).seller_category),
           created_at: s.created_at,
           totalParcels: stats.total,
           deliveredParcels: stats.delivered,
@@ -284,9 +294,10 @@ export function AdminSellersPage() {
       query: searchQuery,
       businessType: businessTypeFilter,
       activity: activityFilter,
+      category: categoryFilter,
     });
     return sortSellers(filtered, sortBy);
-  }, [sellers, searchQuery, businessTypeFilter, activityFilter, sortBy]);
+  }, [sellers, searchQuery, businessTypeFilter, activityFilter, categoryFilter, sortBy]);
 
   // KPI Calculations
   const totalSellersCount = sellers.length;
@@ -340,16 +351,27 @@ export function AdminSellersPage() {
               Browse registered online sellers, inspect their shops, contact details, and parcel dispatch records
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchSellers}
-            disabled={loading}
-            className="h-9 gap-1.5 text-xs self-start sm:self-auto"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setCategoriesDialogOpen(true)}
+              className="h-9 gap-1.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Seller Categories
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchSellers}
+              disabled={loading}
+              className="h-9 gap-1.5 text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {/* 1. KPI Summary Cards */}
@@ -394,7 +416,7 @@ export function AdminSellersPage() {
         </div>
 
         {/* 2. Filters & Search Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-card p-3 rounded-xl border border-border/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-card p-3 rounded-xl border border-border/80">
           {/* Search */}
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
@@ -404,6 +426,20 @@ export function AdminSellersPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="h-8 pl-8 text-xs"
             />
+          </div>
+
+          {/* Seller Dispatch Category Filter */}
+          <div>
+            <select
+              aria-label="Filter by seller category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as 'all' | '1' | '2')}
+              className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <option value="all">All Categories</option>
+              <option value="1">Category 1: All to Pata-Parcel</option>
+              <option value="2">Category 2: Self Dispatch + Pickup Point</option>
+            </select>
           </div>
 
           {/* Business Type */}
@@ -464,7 +500,7 @@ export function AdminSellersPage() {
             <span>
               Showing <strong>{filteredAndSortedSellers.length}</strong> of {sellers.length} sellers
             </span>
-            {(searchQuery || businessTypeFilter !== 'all' || activityFilter !== 'all') && (
+            {(searchQuery || businessTypeFilter !== 'all' || activityFilter !== 'all' || categoryFilter !== 'all') && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -472,6 +508,7 @@ export function AdminSellersPage() {
                   setSearchQuery('');
                   setBusinessTypeFilter('all');
                   setActivityFilter('all');
+                  setCategoryFilter('all');
                 }}
                 className="h-6 text-xs px-2 text-primary"
               >
@@ -539,6 +576,7 @@ export function AdminSellersPage() {
                             </p>
                           )}
                           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                            <SellerCategoryBadge category={seller.seller_category} />
                             {seller.business_type ? (
                               <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal">
                                 {seller.business_type}
@@ -671,6 +709,7 @@ export function AdminSellersPage() {
                       <h2 className="text-base font-bold text-foreground">
                         {selectedSeller.business_name || selectedSeller.owner_name || 'Online Seller'}
                       </h2>
+                      <SellerCategoryBadge category={selectedSeller.seller_category} />
                       {selectedSeller.business_type && (
                         <Badge variant="secondary" className="text-xs">
                           {selectedSeller.business_type}
@@ -757,6 +796,15 @@ export function AdminSellersPage() {
                     setSelectedSeller(updated);
                     setSellers((current) =>
                       current.map((seller) => (seller.id === updated.id ? updated : seller)),
+                    );
+                  }}
+                />
+                <AdminSellerCategoryCard
+                  seller={selectedSeller}
+                  onUpdated={(updated) => {
+                    setSelectedSeller(updated);
+                    setSellers((current) =>
+                      current.map((s) => (s.id === updated.id ? updated : s)),
                     );
                   }}
                 />
@@ -898,6 +946,7 @@ export function AdminSellersPage() {
                       <SellerDispatchesTable
                         parcels={sellerParcels}
                         onChanged={reloadSellerParcels}
+                        sellerCategory={selectedSeller.seller_category}
                       />
                     </div>
                   )}
@@ -906,6 +955,20 @@ export function AdminSellersPage() {
             </DialogContent>
           </Dialog>
         )}
+
+        <AdminSellerCategoriesDialog
+          open={categoriesDialogOpen}
+          onOpenChange={setCategoriesDialogOpen}
+          sellers={sellers}
+          onUpdated={(updated) => {
+            setSellers((current) =>
+              current.map((s) => (s.id === updated.id ? updated : s)),
+            );
+            setSelectedSeller((prev) =>
+              prev && prev.id === updated.id ? updated : prev,
+            );
+          }}
+        />
       </div>
     </AppShell>
   );

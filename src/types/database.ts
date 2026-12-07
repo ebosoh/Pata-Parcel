@@ -1,9 +1,10 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type UserRole = 'seller' | 'pap_admin' | 'pap_staff' | 'assistant_staff';
+export type SellerCategory = 1 | 2;
 export type SendingMethod = 'pickup_mtaani' | 'pata_parcel' | 'door_to_door' | 'psv' | 'psv_driver';
 export type PaymentStatus = 'paid' | 'unpaid' | 'pay_on_delivery';
-export type TrackingStatus = 'awaiting_verification' | 'dispatched_to_pap' | 'sorting' | 'on_transit' | 'delivered';
+export type TrackingStatus = 'awaiting_verification' | 'dispatched_to_pap' | 'sorting' | 'on_transit' | 'delivered' | 'sent';
 export type ComplaintStatus = 'open' | 'investigating' | 'resolved';
 
 export type Database = {
@@ -23,6 +24,7 @@ export type Database = {
           profile_picture_url: string | null;
           order_link_code?: string;
           business_type: string | null;
+          seller_category?: SellerCategory;
           created_at: string;
           updated_at: string;
         };
@@ -35,6 +37,7 @@ export type Database = {
           location?: string | null;
           profile_picture_url?: string | null;
           business_type?: string | null;
+          seller_category?: SellerCategory;
           created_at?: string;
           updated_at?: string;
         };
@@ -47,6 +50,7 @@ export type Database = {
           location?: string | null;
           profile_picture_url?: string | null;
           business_type?: string | null;
+          seller_category?: SellerCategory;
           created_at?: string;
           updated_at?: string;
         };
@@ -77,6 +81,7 @@ export type Database = {
           goods_paid?: boolean;
           order_source?: string;
           product_image_url?: string | null;
+          receipt_not_required?: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -313,6 +318,7 @@ export type Database = {
     };
     Functions: {
       has_role: { Args: { _user_id: string; _role: 'pap_admin' | 'pap_staff' | 'assistant_staff' }; Returns: boolean };
+      admin_set_seller_category: { Args: { _seller_id: string; _category: number }; Returns: Json };
       admin_update_seller_profile: { Args: { _seller_id: string; _input: Json }; Returns: Json };
       admin_activate_seller: { Args: { _seller_id: string }; Returns: Json };
       admin_get_sellers_auth_status: { Args: Record<string, never>; Returns: { id: string; email: string; email_confirmed: boolean }[] };

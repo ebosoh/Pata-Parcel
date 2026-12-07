@@ -8,6 +8,7 @@ export interface SellerProfileItem {
   order_link_code?: string | undefined;
   profile_picture_url?: string | null;
   role?: string;
+  seller_category?: 1 | 2;
   created_at: string;
   totalParcels?: number;
   deliveredParcels?: number;
@@ -64,15 +65,21 @@ export function filterSellers(
     query?: string;
     businessType?: string;
     activity?: 'all' | 'active' | 'inactive';
+    category?: 'all' | '1' | '2';
   },
 ): SellerProfileItem[] {
-  const { query = '', businessType = 'all', activity = 'all' } = options;
+  const { query = '', businessType = 'all', activity = 'all', category = 'all' } = options;
 
   return sellers.filter((seller) => {
     if (!matchesSellerDirectoryQuery(seller, query)) return false;
 
     if (businessType !== 'all' && seller.business_type !== businessType) {
       return false;
+    }
+
+    if (category !== 'all') {
+      const sellerCat = seller.seller_category === 2 ? '2' : '1';
+      if (sellerCat !== category) return false;
     }
 
     if (activity === 'active' && (seller.totalParcels ?? 0) === 0) {

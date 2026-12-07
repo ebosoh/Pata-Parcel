@@ -54,10 +54,12 @@ const SENDING_METHOD_LABEL: Record<string, string> = {
 };
 
 const TRACKING_LABEL: Record<string, string> = {
+  awaiting_verification: 'Awaiting',
   dispatched_to_pap: 'Dispatched',
   sorting:           'Sorting',
   on_transit:        'On Transit',
   delivered:         'Delivered',
+  sent:              'Sent',
 };
 
 // ── Sortable dispatch table ────────────────────────────────────────────────────
@@ -138,9 +140,11 @@ function DispatchTable({ parcels }: { parcels: ParcelPayment[] }) {
               </td>
               <td className="px-3 py-2 whitespace-nowrap">
                 <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                  p.tracking_status === 'delivered'  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' :
-                  p.tracking_status === 'on_transit' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' :
-                  'bg-muted text-muted-foreground'
+                  p.tracking_status === 'delivered' || p.tracking_status === 'sent'
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400'
+                    : p.tracking_status === 'on_transit'
+                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400'
+                    : 'bg-muted text-muted-foreground'
                 }`}>
                   {TRACKING_LABEL[p.tracking_status] ?? p.tracking_status}
                 </span>
