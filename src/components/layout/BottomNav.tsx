@@ -177,7 +177,7 @@ export function BottomNav({ role }: BottomNavProps) {
             href="https://www.techbrain.africa"
             target="_blank"
             rel="noopener noreferrer"
-            className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-red-600 shadow-sm transition-opacity hover:bg-white hover:underline"
+            className="whitespace-nowrap text-xs font-bold text-red-500 transition-opacity hover:opacity-85 hover:underline"
           >
             Powered by TechBrain
           </a>
@@ -190,7 +190,7 @@ export function BottomNav({ role }: BottomNavProps) {
           href="https://www.techbrain.africa"
           target="_blank"
           rel="noopener noreferrer"
-          className="whitespace-nowrap rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-red-600 shadow-sm hover:bg-white hover:underline"
+          className="whitespace-nowrap text-[10px] font-bold text-red-500 transition-opacity hover:opacity-85 hover:underline"
         >
           Powered by TechBrain
         </a>
