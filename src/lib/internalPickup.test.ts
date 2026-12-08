@@ -1,22 +1,37 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { STAFF_SENDING_FEE, formatStay, internalPickupTotalDue, isInternalPickup } from './internalPickup';
+import {
+  INTERNAL_PICKUP_GRACE_DAYS,
+  STAFF_SENDING_FEE,
+  buildInternalPickupWhatsAppMessage,
+  formatStay,
+  internalPickupTotalDue,
+  isInternalPickup,
+} from './internalPickup.ts';
 
 const now = new Date('2026-11-26T12:00:00Z');
 const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
 
-test('staff dispatches prefill a sending fee of KES 50', () => {
+test('staff dispatches prefill a sending fee of KES 50 and 4-day grace period', () => {
   assert.equal(STAFF_SENDING_FEE, 50);
+  assert.equal(INTERNAL_PICKUP_GRACE_DAYS, 4);
 });
 
-test('total due is KES 50 for a stay of less than 3 days', () => {
+test('total due is KES 50 for a stay of up to 4 days', () => {
   assert.equal(internalPickupTotalDue(ago(2), now), 50);
-  assert.equal(internalPickupTotalDue(ago(71), now), 50);
+  assert.equal(internalPickupTotalDue(ago(73), now), 50);
+  assert.equal(internalPickupTotalDue(ago(95), now), 50);
+  assert.equal(internalPickupTotalDue(ago(96), now), 50);
 });
 
-test('total due is KES 100 for a stay of more than 3 days', () => {
-  assert.equal(internalPickupTotalDue(ago(73), now), 100);
+test('total due is KES 100 after 4 days', () => {
+  assert.equal(internalPickupTotalDue(ago(97), now), 100);
   assert.equal(internalPickupTotalDue(ago(24 * 10), now), 100);
+});
+
+test('WhatsApp message reflects the 4-day collection fee window', () => {
+  const msg = buildInternalPickupWhatsAppMessage('ZuriStyles-000101', 'Zuri Styles');
+  assert.ok(msg.includes('within 4 days'));
 });
 
 test('stay is shown in hours under a day and in days after', () => {

@@ -1,6 +1,10 @@
 import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
 import { AssistantArrivalQueue } from '@/components/pap/AssistantArrivalQueue';
-import { buildInternalPickupWhatsAppMessage } from '@/lib/internalPickup';
+import {
+  INTERNAL_PICKUP_LATE_FEE,
+  buildInternalPickupWhatsAppMessage,
+  internalPickupTotalDue,
+} from '@/lib/internalPickup';
 import {
   isArrivalQueueParcel,
   isHubPickupParcel,
@@ -102,13 +106,15 @@ export const Route = createFileRoute('/pap/dispatch')({
 });
 
 function getStayInfo(createdAt: string) {
-  const diffMs = Date.now() - new Date(createdAt).getTime();
+  const now = new Date();
+  const diffMs = Math.max(0, now.getTime() - new Date(createdAt).getTime());
   const totalHours = diffMs / (1000 * 60 * 60);
   const days = Math.floor(totalHours / 24);
   const hours = Math.floor(totalHours % 24);
   const stayLabel = days > 0 ? `${days}d ${hours}h` : `${hours}h`;
-  const totalDue = days >= 3 ? 100 : 50;
-  return { stayLabel, totalDue, days };
+  const totalDue = internalPickupTotalDue(createdAt, now);
+  const isLate = totalDue >= INTERNAL_PICKUP_LATE_FEE;
+  return { stayLabel, totalDue, days, isLate };
 }
 
 function matchesDate(dateStr: string, filterDate: string): boolean {
@@ -1130,7 +1136,7 @@ export function PapDispatchPage() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {internalPagination.paginatedItems.map((parcel) => {
-                    const { stayLabel, totalDue, days } = getStayInfo(parcel.created_at);
+                    const { stayLabel, totalDue, isLate } = getStayInfo(parcel.created_at);
                     const dateCreated = new Date(parcel.created_at).toLocaleString('en-KE', {
                       day: 'numeric',
                       month: 'short',
@@ -1152,12 +1158,12 @@ export function PapDispatchPage() {
                         </td>
                         <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">{dateCreated}</td>
                         <td className="px-3 py-2.5">
-                          <Badge className={`font-semibold text-[10px] ${days >= 3 ? 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}>
+                          <Badge className={`font-semibold text-[10px] ${isLate ? 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}>
                             {stayLabel}
                           </Badge>
                         </td>
                         <td className="px-3 py-2.5">
-                          <span className={`font-bold text-sm ${days >= 3 ? 'text-red-600' : 'text-primary'}`}>
+                          <span className={`font-bold text-sm ${isLate ? 'text-red-600' : 'text-primary'}`}>
                             KES {totalDue}
                           </span>
                         </td>
@@ -1270,7 +1276,7 @@ export function PapDispatchPage() {
                   </span>
                   <div className="flex items-center gap-1.5">
                     {stayInfo && (
-                      <Badge className={`font-semibold text-[10px] ${stayInfo.days >= 3 ? 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}>
+                      <Badge className={`font-semibold text-[10px] ${stayInfo.isLate ? 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}>
                         Stay: {stayInfo.stayLabel}
                       </Badge>
                     )}
@@ -1296,7 +1302,7 @@ export function PapDispatchPage() {
                       <p className="text-[11px] font-medium text-foreground">Pick-point: {parcel.pick_point}</p>
                     )}
                     {stayInfo ? (
-                      <p className={`text-[11px] font-bold ${stayInfo.days >= 3 ? 'text-red-600' : 'text-primary'}`}>
+                      <p className={`text-[11px] font-bold ${stayInfo.isLate ? 'text-red-600' : 'text-primary'}`}>
                         Total Due: KES {stayInfo.totalDue}
                       </p>
                     ) : (

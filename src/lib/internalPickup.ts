@@ -1,7 +1,7 @@
 // Internal pick-up = dispatches created by Pata Parcel staff and collected at the hub.
 export const STAFF_SENDING_FEE = 50;
 export const INTERNAL_PICKUP_LATE_FEE = 100;
-export const INTERNAL_PICKUP_GRACE_DAYS = 3;
+export const INTERNAL_PICKUP_GRACE_DAYS = 4;
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -10,7 +10,7 @@ export function isInternalPickup(parcel: { order_source?: string | null }): bool
   return parcel.order_source === 'staff' || parcel.order_source === 'pap_staff';
 }
 
-/** Amount owed at collection: KES 50 up to 3 days of stay, KES 100 after that. */
+/** Amount owed at collection: KES 50 up to 4 days of stay, KES 100 after that. */
 export function internalPickupTotalDue(createdAt: string, now: Date = new Date()): number {
   const stayMs = now.getTime() - new Date(createdAt).getTime();
   return stayMs > INTERNAL_PICKUP_GRACE_DAYS * DAY_MS ? INTERNAL_PICKUP_LATE_FEE : STAFF_SENDING_FEE;
@@ -46,7 +46,7 @@ export function buildInternalPickupWhatsAppMessage(
   return [
     'Hi,',
     `Your parcel from ${name} is ready for pickup!`,
-    '💰 Collection Fee: KSh 50 (within 3 days)',
+    '💰 Collection Fee: KSh 50 (within 4 days)',
     '🔴 Late collection attract extra storage charges of KSh 100 AND ABOVE.',
     '📍 Location: Odeon, Anna’s Arcade, 1st Floor, Room 25C => Opposite Shell Petrol station( Latema & Taveta Road junction)',
     '🕒 Hours: Mon–Sat, 8:00 AM – 7:00 PM.',
