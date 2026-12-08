@@ -506,7 +506,7 @@ export type Database = {
       }
       admin_remove_staff: { Args: { _user_id: string }; Returns: undefined }
       admin_set_seller_category: {
-        Args: { _seller_id: string; _category: number }
+        Args: { _category: number; _seller_id: string }
         Returns: Json
       }
       admin_set_staff_role: {
@@ -574,7 +574,6 @@ export type Database = {
         Returns: boolean
       }
       seller_create_parcel: { Args: { _input: Json }; Returns: Json }
-      staff_create_parcel: { Args: { _seller_id: string | null; _input: Json }; Returns: Json }
       seller_set_parcel_payment: {
         Args: { _fee_status: string; _goods_paid: boolean; _parcel_id: string }
         Returns: undefined
@@ -582,6 +581,10 @@ export type Database = {
       seller_verify_and_dispatch: {
         Args: { _parcel_id: string }
         Returns: undefined
+      }
+      staff_create_parcel: {
+        Args: { _input: Json; _seller_id: string }
+        Returns: Json
       }
       submit_buyer_note: {
         Args: {
