@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Printer, Store } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Printer, Store } from 'lucide-react';
 
 export const Route = createFileRoute('/admin/stats')({
   head: () => ({
@@ -42,20 +42,92 @@ function countBy<X>(rows: X[], key: (r: X) => string) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
 
+const MAX_ITEMS_PER_CARD = 10;
+
 function Bars({ title, data }: { title: string; data: [string, number][] }) {
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [data]);
+
+  const totalItems = data.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / MAX_ITEMS_PER_CARD));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIdx = (safePage - 1) * MAX_ITEMS_PER_CARD;
+  const visibleData = data.slice(startIdx, startIdx + MAX_ITEMS_PER_CARD);
+  const startItem = totalItems === 0 ? 0 : startIdx + 1;
+  const endItem = Math.min(startIdx + MAX_ITEMS_PER_CARD, totalItems);
+
   const max = Math.max(1, ...data.map(d => d[1]));
+
   return (
-    <Card className="p-4 break-inside-avoid">
-      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      {data.length === 0 ? <p className="text-xs text-muted-foreground">No data for this period.</p> : (
-        <ul className="space-y-1.5">
-          {data.map(([k, v]) => (
-            <li key={k} className="text-xs">
-              <div className="flex justify-between"><span className="truncate">{k}</span><span className="font-semibold">{v}</span></div>
-              <div className="h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-primary" style={{ width: `${(v / max) * 100}%` }} /></div>
-            </li>
-          ))}
-        </ul>
+    <Card className="p-4 break-inside-avoid flex flex-col justify-between">
+      <div>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {totalItems > 0 && (
+            <span className="text-[11px] text-muted-foreground">
+              {startItem}–{endItem} of {totalItems}
+            </span>
+          )}
+        </div>
+
+        {totalItems === 0 ? (
+          <p className="text-xs text-muted-foreground">No data for this period.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {visibleData.map(([k, v]) => (
+              <li key={k} className="text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="truncate">{k}</span>
+                  <span className="font-semibold shrink-0">{v}</span>
+                </div>
+                <div className="h-1.5 rounded bg-muted">
+                  <div
+                    className="h-1.5 rounded bg-primary"
+                    style={{ width: `${(v / max) * 100}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {totalPages > 1 && (
+        <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs print:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPage(Math.max(1, safePage - 1))}
+            disabled={safePage <= 1}
+            className="h-7 px-2 text-xs cursor-pointer"
+            aria-label={`Previous page for ${title}`}
+          >
+            <ChevronLeft className="h-3.5 w-3.5 mr-0.5" />
+            Prev
+          </Button>
+
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Page <strong className="text-foreground">{safePage}</strong> of{' '}
+            <strong className="text-foreground">{totalPages}</strong>
+          </span>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+            disabled={safePage >= totalPages}
+            className="h-7 px-2 text-xs cursor-pointer"
+            aria-label={`Next page for ${title}`}
+          >
+            Next
+            <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
+          </Button>
+        </div>
       )}
     </Card>
   );
@@ -94,7 +166,21 @@ function StatsPage() {
     return (id: string) => m.get(id) ?? 'Unknown';
   }, [profiles]);
 
-  const daily = useMemo(() => countBy(parcels, p => p.created_at.slice(0, 10)).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 31), [parcels]);
+  const daily = useMemo(
+    () => countBy(parcels, p => p.created_at.slice(0, 10)).sort((a, b) => b[0].localeCompare(a[0])),
+    [parcels],
+  );
+  const byDestination = useMemo(() => countBy(parcels, p => p.destination), [parcels]);
+  const bySeller = useMemo(() => countBy(parcels, p => nameOf(p.seller_id)), [parcels, nameOf]);
+  const byMethod = useMemo(
+    () => countBy(parcels, p => p.sending_method.replace(/_/g, ' ')),
+    [parcels],
+  );
+  const byTrackingStatus = useMemo(
+    () => countBy(parcels, p => p.tracking_status.replace(/_/g, ' ')),
+    [parcels],
+  );
+  const byPaymentStatus = useMemo(() => countBy(parcels, p => p.payment_status), [parcels]);
 
   if (!authLoading && !profile) {
     return <AppShell role="seller"><p className="py-10 text-center text-sm text-muted-foreground">Please sign in with an admin account to view statistics.</p></AppShell>;
@@ -163,11 +249,11 @@ function StatsPage() {
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <Bars title="Parcels per day" data={daily} />
-              <Bars title="Parcels by destination" data={countBy(parcels, p => p.destination)} />
-              <Bars title="Parcels by seller" data={countBy(parcels, p => nameOf(p.seller_id)).slice(0, 20)} />
-              <Bars title="Parcels by sending method" data={countBy(parcels, p => p.sending_method.replace(/_/g, ' '))} />
-              <Bars title="Tracking status" data={countBy(parcels, p => p.tracking_status.replace(/_/g, ' '))} />
-              <Bars title="Payment status" data={countBy(parcels, p => p.payment_status)} />
+              <Bars title="Parcels by destination" data={byDestination} />
+              <Bars title="Parcels by seller" data={bySeller} />
+              <Bars title="Parcels by sending method" data={byMethod} />
+              <Bars title="Tracking status" data={byTrackingStatus} />
+              <Bars title="Payment status" data={byPaymentStatus} />
             </div>
           </>
         )}
