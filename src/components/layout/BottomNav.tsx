@@ -124,49 +124,76 @@ export function BottomNav({ role }: BottomNavProps) {
       )}
 
       {/* ── Bottom bar ───────────────────────────────────────────────────── */}
-      <div className="mx-auto flex h-16 max-w-lg items-center justify-around">
-        {/* Main nav items */}
-        {main.map((item) => {
-          const path = item.to.split('?')[0] ?? item.to;
-          const isActive = location.pathname.startsWith(path);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
+      <div className="mx-auto flex h-16 max-w-7xl items-center px-2 sm:px-4">
+        <div className="hidden lg:block lg:flex-1" aria-hidden="true" />
+
+        <div className="flex h-16 flex-1 max-w-lg items-center justify-around lg:w-full lg:flex-none">
+          {/* Main nav items */}
+          {main.map((item) => {
+            const path = item.to.split('?')[0] ?? item.to;
+            const isActive = location.pathname.startsWith(path);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`relative flex flex-col items-center gap-1 px-2 py-2 text-xs font-semibold transition-colors ${
+                  isActive ? 'text-secondary' : 'text-primary-foreground hover:text-secondary'
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${isActive ? 'text-secondary' : ''}`} />
+                <span>{item.label}</span>
+                {isActive && (
+                  <span className="absolute bottom-0 h-0.5 w-8 rounded-t bg-secondary" />
+                )}
+              </Link>
+            );
+          })}
+
+          {/* Hamburger button (only when there are overflow items) */}
+          {overflow.length > 0 && (
+            <button
+              onClick={() => setMenuOpen(o => !o)}
+              aria-label={menuOpen ? 'Close menu' : 'More options'}
+              aria-expanded={menuOpen}
               className={`relative flex flex-col items-center gap-1 px-2 py-2 text-xs font-semibold transition-colors ${
-                isActive ? 'text-secondary' : 'text-primary-foreground hover:text-secondary'
+                menuOpen || anyOverflowActive ? 'text-secondary' : 'text-primary-foreground hover:text-secondary'
               }`}
             >
-              <Icon className={`h-5 w-5 ${isActive ? 'text-secondary' : ''}`} />
-              <span>{item.label}</span>
-              {isActive && (
+              {menuOpen
+                ? <X className="h-5 w-5" />
+                : <Menu className="h-5 w-5" />
+              }
+              <span>More</span>
+              {anyOverflowActive && !menuOpen && (
                 <span className="absolute bottom-0 h-0.5 w-8 rounded-t bg-secondary" />
               )}
-            </Link>
-          );
-        })}
+            </button>
+          )}
+        </div>
 
-        {/* Hamburger button (only when there are overflow items) */}
-        {overflow.length > 0 && (
-          <button
-            onClick={() => setMenuOpen(o => !o)}
-            aria-label={menuOpen ? 'Close menu' : 'More options'}
-            aria-expanded={menuOpen}
-            className={`relative flex flex-col items-center gap-1 px-2 py-2 text-xs font-semibold transition-colors ${
-              menuOpen || anyOverflowActive ? 'text-secondary' : 'text-primary-foreground hover:text-secondary'
-            }`}
+        <div className="hidden sm:ml-auto sm:flex sm:items-center sm:justify-end sm:pl-3 lg:ml-0 lg:flex-1">
+          <a
+            href="https://www.techbrain.africa"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-red-600 shadow-sm transition-opacity hover:bg-white hover:underline"
           >
-            {menuOpen
-              ? <X className="h-5 w-5" />
-              : <Menu className="h-5 w-5" />
-            }
-            <span>More</span>
-            {anyOverflowActive && !menuOpen && (
-              <span className="absolute bottom-0 h-0.5 w-8 rounded-t bg-secondary" />
-            )}
-          </button>
-        )}
+            Powered by TechBrain
+          </a>
+        </div>
+      </div>
+
+      {/* ── Mobile right-aligned attribution ─────────────────────────────── */}
+      <div className="flex justify-end px-3 pb-1.5 -mt-1 sm:hidden">
+        <a
+          href="https://www.techbrain.africa"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="whitespace-nowrap rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-red-600 shadow-sm hover:bg-white hover:underline"
+        >
+          Powered by TechBrain
+        </a>
       </div>
     </nav>
   );

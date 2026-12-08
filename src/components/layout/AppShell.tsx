@@ -56,7 +56,7 @@ export function AppShell({ children, role, showNav = true }: AppShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <div className="print:hidden"><Header /></div>
-      <main className="flex-1 pb-20">
+      <main className="flex-1 pb-24 sm:pb-20">
         <div className="mx-auto max-w-7xl px-4 py-4">
           <div className="print:hidden"><AdminAreaSwitcher /></div>
           <StaffBanner />
