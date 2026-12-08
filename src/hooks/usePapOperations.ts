@@ -168,15 +168,27 @@ export function usePapOperations(staffUserId?: string | null) {
 
     try {
       // 1. Update status to 'sorting'
+      const nowIso = new Date().toISOString();
       const { error: updateErr } = await supabase
         .from('parcels')
         .update({
           tracking_status: 'sorting' as TrackingStatus,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         } as any)
         .in('id', parcelIds);
 
       if (updateErr) throw updateErr;
+
+      // Optimistically move received parcels out of Arrival Queue immediately
+      const idSet = new Set(parcelIds);
+      setParcels(prev =>
+        prev.map(p =>
+          idSet.has(p.id)
+            ? ({ ...p, tracking_status: 'sorting' as TrackingStatus, updated_at: nowIso } as ParcelWithSeller)
+            : p,
+        ),
+      );
+      notifyPendingReceiptsChanged();
 
       // 2. Insert tracking records
       const trackingRows = parcelIds.map(id => ({

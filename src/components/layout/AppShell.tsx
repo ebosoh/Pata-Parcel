@@ -4,6 +4,7 @@ import { Header } from './Header';
 import { BottomNav } from './BottomNav';
 import { useAuth } from '@/hooks/useAuth';
 import { PendingReceiptsBanner } from '@/components/pap/PendingReceiptsBanner';
+import { ArrivalQueueBanner } from '@/components/pap/ArrivalQueueBanner';
 import type { UserRole } from '@/types/database';
 
 interface AppShellProps {
@@ -48,6 +49,9 @@ function AdminAreaSwitcher() {
 
 function StaffBanner() {
   const { profile } = useAuth();
+  if (profile?.role === 'assistant_staff') {
+    return <div className="print:hidden"><ArrivalQueueBanner /></div>;
+  }
   if (profile?.role !== 'pap_admin' && profile?.role !== 'pap_staff') return null;
   return <div className="print:hidden"><PendingReceiptsBanner /></div>;
 }

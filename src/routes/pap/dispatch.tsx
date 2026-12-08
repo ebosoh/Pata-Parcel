@@ -1,5 +1,11 @@
 import { AdminParcelControls } from '@/components/pap/AdminParcelControls';
-import { isInternalPickup, buildInternalPickupWhatsAppMessage } from '@/lib/internalPickup';
+import { AssistantArrivalQueue } from '@/components/pap/AssistantArrivalQueue';
+import { buildInternalPickupWhatsAppMessage } from '@/lib/internalPickup';
+import {
+  isArrivalQueueParcel,
+  isHubPickupParcel,
+  isReceivedHubPickupParcel,
+} from '@/lib/arrivalQueue';
 import { PapDispatchTable } from '@/components/pap/PapDispatchTable';
 import { StorageImage } from '@/components/shared/StorageImage';
 import { WhatsAppLink } from '@/components/shared/WhatsAppLink';
@@ -55,14 +61,23 @@ import {
   ChevronUp,
   Calendar,
   ArrowLeft,
+  Inbox,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/constants';
 
 const SENT_TO_BUYER_KEY = 'pap:receipts-sent-to-buyer';
 
 export const Route = createFileRoute('/pap/dispatch')({
-  validateSearch: (s: Record<string, unknown>): { tab?: 'transit' | 'sorting' | 'internal' | undefined } => ({
-    tab: s['tab'] === 'transit' || s['tab'] === 'sorting' || s['tab'] === 'internal' ? s['tab'] : undefined,
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: 'arrival' | 'transit' | 'sorting' | 'internal' | undefined } => ({
+    tab:
+      s['tab'] === 'arrival' ||
+      s['tab'] === 'transit' ||
+      s['tab'] === 'sorting' ||
+      s['tab'] === 'internal'
+        ? s['tab']
+        : undefined,
   }),
   head: () => ({
     meta: [
@@ -111,6 +126,7 @@ export function PapDispatchPage() {
     destinations,
     loading,
     error,
+    receiveParcels,
     dispatchParcel,
     dispatchParcels,
     deliverParcel,
@@ -126,22 +142,37 @@ export function PapDispatchPage() {
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
-  // Tabs: 'sorting' (Ready to Dispatch) vs 'transit' (On Transit) vs 'internal' (Internal Pick-up)
-  const [activeTab, setActiveTab] = useState<'sorting' | 'transit' | 'internal'>('sorting');
+  // Tabs: 'arrival' (Arrival Queue) vs 'sorting' (Ready to Dispatch) vs 'transit' (On Transit) vs 'internal' (Internal Pick-up)
+  const [activeTab, setActiveTab] = useState<'arrival' | 'sorting' | 'transit' | 'internal'>('sorting');
   const { tab: tabParam } = Route.useSearch();
   useEffect(() => {
     if (isAssistant) {
-      setActiveTab('internal');
+      if (tabParam === 'arrival') {
+        setActiveTab('arrival');
+      } else if (tabParam === 'internal') {
+        setActiveTab('internal');
+      } else if (activeTab !== 'arrival' && activeTab !== 'internal') {
+        setActiveTab('internal');
+      }
     } else if (tabParam) {
-      if (tabParam === 'internal' && !isAdmin) {
+      if ((tabParam === 'internal' || tabParam === 'arrival') && !isAdmin) {
         setActiveTab('sorting');
       } else {
         setActiveTab(tabParam);
       }
-    } else if (!isAdmin && activeTab === 'internal') {
+    } else if (!isAdmin && (activeTab === 'internal' || activeTab === 'arrival')) {
       setActiveTab('sorting');
     }
   }, [isAssistant, isAdmin, tabParam, activeTab]);
+
+  const handleSelectAssistantTab = (nextTab: 'arrival' | 'internal') => {
+    setActiveTab(nextTab);
+    void navigate({
+      to: '/pap/dispatch',
+      search: { tab: nextTab },
+      replace: true,
+    });
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
   const [dateFilter, setDateFilter] = useState('');
@@ -228,15 +259,18 @@ export function PapDispatchPage() {
     }
   }, [authLoading, isAuthenticated, navigate]);
 
-  // Internal Pick-up parcels (staff-created dispatches or hub pick-ups)
+  // Arriving hub pick-up parcels waiting to be received before joining Pending Pick-up
+  const arrivalParcels = useMemo(() => {
+    return parcels.filter(p => isArrivalQueueParcel(p) && !deliveredIds[p.id]);
+  }, [parcels, deliveredIds]);
+
+  // Received Internal Pick-up parcels (staff-created dispatches or received hub pick-ups)
   const internalParcels = useMemo(() => {
-    return parcels.filter(
-      p => isInternalPickup(p) || p.sending_method === 'pata_parcel'
-    );
+    return parcels.filter(p => isReceivedHubPickupParcel(p));
   }, [parcels]);
 
-  // Sub-filter for Internal Pick-up tab: 'all' | 'pending' | 'completed'
-  const [internalStatusFilter, setInternalStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  // Sub-filter for Internal Pick-up tab: 'pending' | 'completed' | 'all'
+  const [internalStatusFilter, setInternalStatusFilter] = useState<'all' | 'pending' | 'completed'>('pending');
 
   const pendingInternalCount = useMemo(() => {
     return internalParcels.filter(p => !deliveredIds[p.id] && p.tracking_status !== 'delivered').length;
@@ -259,14 +293,14 @@ export function PapDispatchPage() {
   // Sorting parcels (Ready to Dispatch - external sellers)
   const sortingParcels = useMemo(() => {
     return parcels.filter(
-      p => p.tracking_status === 'sorting' && !isInternalPickup(p) && p.sending_method !== 'pata_parcel'
+      p => p.tracking_status === 'sorting' && !isHubPickupParcel(p)
     );
   }, [parcels]);
 
   // On Transit parcels
   const transitParcels = useMemo(() => {
     return parcels.filter(
-      p => p.tracking_status === 'on_transit' && !isInternalPickup(p) && p.sending_method !== 'pata_parcel'
+      p => p.tracking_status === 'on_transit' && !isHubPickupParcel(p)
     );
   }, [parcels]);
 
@@ -659,8 +693,44 @@ export function PapDispatchPage() {
           </div>
         )}
 
-        {/* Tab Switcher — hidden for assistant staff (they only see Internal Pick-up); Internal Pick-up tab is admin-only */}
-        {!isAssistant && (
+        {/* Tab Switcher: Assistant Staff switches between The Arrival Queue and Pending Pick-up */}
+        {isAssistant ? (
+          <div className="grid grid-cols-2 rounded-xl bg-muted p-1 border border-border/60">
+            <button
+              type="button"
+              onClick={() => handleSelectAssistantTab('arrival')}
+              className={`py-2 px-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'arrival'
+                  ? 'bg-background text-primary shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Inbox className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">The Arrival Queue</span>
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  arrivalParcels.length > 0
+                    ? 'bg-destructive text-destructive-foreground'
+                    : 'bg-muted-foreground/20 text-foreground'
+                }`}
+              >
+                {arrivalParcels.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectAssistantTab('internal')}
+              className={`py-2 px-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'internal'
+                  ? 'bg-background text-primary shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Package className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Pending Pick-up ({pendingInternalCount})</span>
+            </button>
+          </div>
+        ) : (
           <div className={`grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} rounded-xl bg-muted p-1 border border-border/60`}>
             <button
               onClick={() => setActiveTab('sorting')}
@@ -688,7 +758,7 @@ export function PapDispatchPage() {
               <button
                 onClick={() => setActiveTab('internal')}
                 className={`py-2 px-1 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeTab === 'internal'
+                  activeTab === 'internal' || activeTab === 'arrival'
                     ? 'bg-background text-primary shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
@@ -700,6 +770,20 @@ export function PapDispatchPage() {
           </div>
         )}
 
+        {activeTab === 'arrival' ? (
+          <AssistantArrivalQueue
+            parcels={arrivalParcels}
+            loading={loading}
+            onReceiveParcels={receiveParcels}
+            onRefetch={refetch}
+            onOpenPendingPickup={() => {
+              setInternalStatusFilter('pending');
+              handleSelectAssistantTab('internal');
+            }}
+            pendingPickupCount={pendingInternalCount}
+          />
+        ) : (
+          <>
         {/* Search Input & View Toggle */}
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
@@ -810,20 +894,9 @@ export function PapDispatchPage() {
         </div>
 
         {/* Internal Pick-up Sub-filter & Actions Bar */}
-        {activeTab === 'internal' && !loading && internalParcels.length > 0 && (
+        {activeTab === 'internal' && !loading && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/40 p-2 rounded-xl border border-border/60">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setInternalStatusFilter('all')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                  internalStatusFilter === 'all'
-                    ? 'bg-background text-primary shadow-xs font-bold'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                All ({internalParcels.length})
-              </button>
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => setInternalStatusFilter('pending')}
@@ -846,6 +919,27 @@ export function PapDispatchPage() {
               >
                 Completed ({completedInternalCount})
               </button>
+              <button
+                type="button"
+                onClick={() => setInternalStatusFilter('all')}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  internalStatusFilter === 'all'
+                    ? 'bg-background text-primary shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                All ({internalParcels.length})
+              </button>
+              {!isAssistant && isAdmin && arrivalParcels.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectAssistantTab('arrival')}
+                  className="px-2.5 py-1 text-xs font-bold rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <Inbox className="h-3 w-3" />
+                  Arrival Queue ({arrivalParcels.length})
+                </button>
+              )}
             </div>
 
             {isAdmin && completedInternalCount > 0 && (
@@ -932,8 +1026,19 @@ export function PapDispatchPage() {
                 <Package className="h-12 w-12 mx-auto text-muted-foreground/60 mb-3" />
                 <h2 className="font-semibold text-foreground text-sm">No internal pick-ups pending</h2>
                 <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-                  Staff-created dispatches and hub pick-ups will appear here for management.
+                  {arrivalParcels.length > 0
+                    ? `There ${arrivalParcels.length === 1 ? 'is 1 parcel' : `are ${arrivalParcels.length} parcels`} waiting in The Arrival Queue. Receive them first so they join Pending Pick-up.`
+                    : 'Received hub pick-ups and staff-created dispatches will appear here for customer collection.'}
                 </p>
+                {arrivalParcels.length > 0 && (
+                  <Button
+                    size="sm"
+                    onClick={() => handleSelectAssistantTab('arrival')}
+                    className="mt-3 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    Open Arrival Queue ({arrivalParcels.length})
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -1292,6 +1397,8 @@ export function PapDispatchPage() {
               />
             </div>
           </div>
+        )}
+          </>
         )}
 
         {/* 1. Modal: Dispatch Options Selection */}

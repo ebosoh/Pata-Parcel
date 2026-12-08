@@ -5,6 +5,7 @@ import type { UserRole } from '@/types/database';
 
 interface NavItem {
   to: string;
+  search?: Record<string, string> | undefined;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }
@@ -50,9 +51,10 @@ const PAP_ADMIN_OVERFLOW: NavItem[] = [
   { to: '/admin/blacklist',  label: 'Blacklist',         icon: ShieldAlert},
 ];
 
-// ── Assistant Staff: Only Internal Pick-up tab ─────────────────────────────
+// ── Assistant Staff: Arrival Queue + Pending Pick-up ─────────────────────────
 const ASSISTANT_STAFF_MAIN: NavItem[] = [
-  { to: '/pap/dispatch?tab=internal', label: 'Internal Pick-up', icon: Package },
+  { to: '/pap/dispatch', search: { tab: 'arrival' }, label: 'Arrival Queue', icon: Inbox },
+  { to: '/pap/dispatch', search: { tab: 'internal' }, label: 'Pending Pick-up', icon: Package },
 ];
 const ASSISTANT_STAFF_OVERFLOW: NavItem[] = [];
 
@@ -131,12 +133,19 @@ export function BottomNav({ role }: BottomNavProps) {
           {/* Main nav items */}
           {main.map((item) => {
             const path = item.to.split('?')[0] ?? item.to;
-            const isActive = location.pathname.startsWith(path);
+            const currentSearch = (location.search ?? {}) as Record<string, unknown>;
+            const targetTab = item.search?.['tab'];
+            const isActive = targetTab
+              ? location.pathname === path &&
+                (currentSearch['tab'] === targetTab ||
+                  (!currentSearch['tab'] && targetTab === 'internal'))
+              : location.pathname.startsWith(path);
             const Icon = item.icon;
             return (
               <Link
-                key={item.to}
-                to={item.to}
+                key={`${item.to}-${item.label}`}
+                to={path as any}
+                {...(item.search ? { search: item.search as any } : {})}
                 className={`relative flex flex-col items-center gap-1 px-2 py-2 text-xs font-semibold transition-colors ${
                   isActive ? 'text-secondary' : 'text-primary-foreground hover:text-secondary'
                 }`}
