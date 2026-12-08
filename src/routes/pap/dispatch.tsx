@@ -70,13 +70,20 @@ const SENT_TO_BUYER_KEY = 'pap:receipts-sent-to-buyer';
 export const Route = createFileRoute('/pap/dispatch')({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { tab?: 'arrival' | 'transit' | 'sorting' | 'internal' | undefined } => ({
+  ): {
+    tab?: 'arrival' | 'transit' | 'sorting' | 'internal' | undefined;
+    status?: 'pending' | 'completed' | 'all' | undefined;
+  } => ({
     tab:
       s['tab'] === 'arrival' ||
       s['tab'] === 'transit' ||
       s['tab'] === 'sorting' ||
       s['tab'] === 'internal'
         ? s['tab']
+        : undefined,
+    status:
+      s['status'] === 'pending' || s['status'] === 'completed' || s['status'] === 'all'
+        ? s['status']
         : undefined,
   }),
   head: () => ({
@@ -144,13 +151,18 @@ export function PapDispatchPage() {
 
   // Tabs: 'arrival' (Arrival Queue) vs 'sorting' (Ready to Dispatch) vs 'transit' (On Transit) vs 'internal' (Internal Pick-up)
   const [activeTab, setActiveTab] = useState<'arrival' | 'sorting' | 'transit' | 'internal'>('sorting');
-  const { tab: tabParam } = Route.useSearch();
+  // Sub-filter for Internal Pick-up: 'pending' | 'completed' | 'all'
+  const [internalStatusFilter, setInternalStatusFilter] = useState<'all' | 'pending' | 'completed'>('pending');
+  const { tab: tabParam, status: statusParam } = Route.useSearch();
   useEffect(() => {
     if (isAssistant) {
       if (tabParam === 'arrival') {
         setActiveTab('arrival');
       } else if (tabParam === 'internal') {
         setActiveTab('internal');
+        if (statusParam) {
+          setInternalStatusFilter(statusParam);
+        }
       } else if (activeTab !== 'arrival' && activeTab !== 'internal') {
         setActiveTab('internal');
       }
@@ -163,13 +175,25 @@ export function PapDispatchPage() {
     } else if (!isAdmin && (activeTab === 'internal' || activeTab === 'arrival')) {
       setActiveTab('sorting');
     }
-  }, [isAssistant, isAdmin, tabParam, activeTab]);
+  }, [isAssistant, isAdmin, tabParam, statusParam, activeTab]);
 
-  const handleSelectAssistantTab = (nextTab: 'arrival' | 'internal') => {
-    setActiveTab(nextTab);
+  const handleSelectAssistantQueue = (
+    target: 'arrival' | 'pending' | 'completed' | 'all',
+  ) => {
+    if (target === 'arrival') {
+      setActiveTab('arrival');
+      void navigate({
+        to: '/pap/dispatch',
+        search: { tab: 'arrival' },
+        replace: true,
+      });
+      return;
+    }
+    setActiveTab('internal');
+    setInternalStatusFilter(target);
     void navigate({
       to: '/pap/dispatch',
-      search: { tab: nextTab },
+      search: { tab: 'internal', status: target },
       replace: true,
     });
   };
@@ -269,9 +293,6 @@ export function PapDispatchPage() {
     return parcels.filter(p => isReceivedHubPickupParcel(p));
   }, [parcels]);
 
-  // Sub-filter for Internal Pick-up tab: 'pending' | 'completed' | 'all'
-  const [internalStatusFilter, setInternalStatusFilter] = useState<'all' | 'pending' | 'completed'>('pending');
-
   const pendingInternalCount = useMemo(() => {
     return internalParcels.filter(p => !deliveredIds[p.id] && p.tracking_status !== 'delivered').length;
   }, [internalParcels, deliveredIds]);
@@ -340,10 +361,11 @@ export function PapDispatchPage() {
       });
     }
 
+    const effectiveSort = isAssistant ? 'newest' : dateSort;
     return [...result].sort((a, b) => {
       const timeA = new Date(a.created_at).getTime();
       const timeB = new Date(b.created_at).getTime();
-      return dateSort === 'newest' ? timeB - timeA : timeA - timeB;
+      return effectiveSort === 'newest' ? timeB - timeA : timeA - timeB;
     });
   }, [isAssistant, activeTab, sortingParcels, transitParcels, filteredInternalParcels, searchQuery, dateSort, dateFilter]);
 
@@ -693,20 +715,20 @@ export function PapDispatchPage() {
           </div>
         )}
 
-        {/* Tab Switcher: Assistant Staff switches between The Arrival Queue and Pending Pick-up */}
+        {/* Tab Switcher: Assistant Staff gets all 4 queues on a single line */}
         {isAssistant ? (
-          <div className="grid grid-cols-2 rounded-xl bg-muted p-1 border border-border/60">
+          <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-muted p-1 border border-border/60">
             <button
               type="button"
-              onClick={() => handleSelectAssistantTab('arrival')}
-              className={`py-2 px-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              onClick={() => handleSelectAssistantQueue('arrival')}
+              className={`flex-1 whitespace-nowrap py-2 px-2.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'arrival'
                   ? 'bg-background text-primary shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Inbox className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">The Arrival Queue</span>
+              <Inbox className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
+              <span>The Arrival Queue</span>
               <span
                 className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                   arrivalParcels.length > 0
@@ -719,15 +741,38 @@ export function PapDispatchPage() {
             </button>
             <button
               type="button"
-              onClick={() => handleSelectAssistantTab('internal')}
-              className={`py-2 px-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'internal'
+              onClick={() => handleSelectAssistantQueue('pending')}
+              className={`flex-1 whitespace-nowrap py-2 px-2.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'internal' && internalStatusFilter === 'pending'
                   ? 'bg-background text-primary shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Package className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Pending Pick-up ({pendingInternalCount})</span>
+              <Package className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
+              <span>Pending Pick-up ({pendingInternalCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectAssistantQueue('completed')}
+              className={`flex-1 whitespace-nowrap py-2 px-2.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'internal' && internalStatusFilter === 'completed'
+                  ? 'bg-background text-primary shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <CheckCircle className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
+              <span>Completed ({completedInternalCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectAssistantQueue('all')}
+              className={`flex-1 whitespace-nowrap py-2 px-2.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'internal' && internalStatusFilter === 'all'
+                  ? 'bg-background text-primary shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>All ({internalParcels.length})</span>
             </button>
           </div>
         ) : (
@@ -776,10 +821,7 @@ export function PapDispatchPage() {
             loading={loading}
             onReceiveParcels={receiveParcels}
             onRefetch={refetch}
-            onOpenPendingPickup={() => {
-              setInternalStatusFilter('pending');
-              handleSelectAssistantTab('internal');
-            }}
+            onOpenPendingPickup={() => handleSelectAssistantQueue('pending')}
             pendingPickupCount={pendingInternalCount}
           />
         ) : (
@@ -835,35 +877,37 @@ export function PapDispatchPage() {
         {/* Date Sort & Filter Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-card p-2.5 rounded-xl border border-border/80 shadow-xs">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0">
-                <Clock className="h-3.5 w-3.5 text-primary" /> Date Sort:
-              </span>
-              <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setDateSort('newest')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                    dateSort === 'newest'
-                      ? 'bg-primary text-primary-foreground shadow-xs font-bold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Newest First
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDateSort('oldest')}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                    dateSort === 'oldest'
-                      ? 'bg-primary text-primary-foreground shadow-xs font-bold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Oldest First (FIFO)
-                </button>
+            {!isAssistant && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0">
+                  <Clock className="h-3.5 w-3.5 text-primary" /> Date Sort:
+                </span>
+                <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setDateSort('newest')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                      dateSort === 'newest'
+                        ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Newest First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateSort('oldest')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                      dateSort === 'oldest'
+                        ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Oldest First (FIFO)
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Date Picker Filter */}
             <div className="flex items-center gap-1.5 bg-background border border-input rounded-md px-2.5 h-8 text-xs">
@@ -893,8 +937,8 @@ export function PapDispatchPage() {
           </span>
         </div>
 
-        {/* Internal Pick-up Sub-filter & Actions Bar */}
-        {activeTab === 'internal' && !loading && (
+        {/* Internal Pick-up Sub-filter & Actions Bar (Admin only; Assistant Staff uses top tab bar) */}
+        {!isAssistant && activeTab === 'internal' && !loading && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/40 p-2 rounded-xl border border-border/60">
             <div className="flex flex-wrap items-center gap-1">
               <button
@@ -930,10 +974,10 @@ export function PapDispatchPage() {
               >
                 All ({internalParcels.length})
               </button>
-              {!isAssistant && isAdmin && arrivalParcels.length > 0 && (
+              {isAdmin && arrivalParcels.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => handleSelectAssistantTab('arrival')}
+                  onClick={() => handleSelectAssistantQueue('arrival')}
                   className="px-2.5 py-1 text-xs font-bold rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-all cursor-pointer flex items-center gap-1"
                 >
                   <Inbox className="h-3 w-3" />
@@ -1024,16 +1068,20 @@ export function PapDispatchPage() {
             ) : (
               <>
                 <Package className="h-12 w-12 mx-auto text-muted-foreground/60 mb-3" />
-                <h2 className="font-semibold text-foreground text-sm">No internal pick-ups pending</h2>
+                <h2 className="font-semibold text-foreground text-sm">
+                  {internalStatusFilter === 'completed'
+                    ? 'No completed pick-ups yet'
+                    : 'No internal pick-ups pending'}
+                </h2>
                 <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-                  {arrivalParcels.length > 0
+                  {internalStatusFilter !== 'completed' && arrivalParcels.length > 0
                     ? `There ${arrivalParcels.length === 1 ? 'is 1 parcel' : `are ${arrivalParcels.length} parcels`} waiting in The Arrival Queue. Receive them first so they join Pending Pick-up.`
                     : 'Received hub pick-ups and staff-created dispatches will appear here for customer collection.'}
                 </p>
-                {arrivalParcels.length > 0 && (
+                {internalStatusFilter !== 'completed' && arrivalParcels.length > 0 && (
                   <Button
                     size="sm"
-                    onClick={() => handleSelectAssistantTab('arrival')}
+                    onClick={() => handleSelectAssistantQueue('arrival')}
                     className="mt-3 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Open Arrival Queue ({arrivalParcels.length})
@@ -1057,19 +1105,23 @@ export function PapDispatchPage() {
                     <th className="text-left px-3 py-2 font-semibold">Ref #</th>
                     <th className="text-left px-3 py-2 font-semibold">Buyer</th>
                     <th className="text-left px-3 py-2 font-semibold">
-                      <button
-                        type="button"
-                        onClick={() => setDateSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-                        className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors cursor-pointer group"
-                        title={dateSort === 'newest' ? 'Sorted: Newest date first (click for FIFO oldest)' : 'Sorted: Oldest date first (click for newest)'}
-                      >
+                      {isAssistant ? (
                         <span>Date Created</span>
-                        {dateSort === 'newest' ? (
-                          <ChevronDown className="h-3.5 w-3.5 text-primary" />
-                        ) : (
-                          <ChevronUp className="h-3.5 w-3.5 text-primary" />
-                        )}
-                      </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setDateSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+                          className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors cursor-pointer group"
+                          title={dateSort === 'newest' ? 'Sorted: Newest date first (click for FIFO oldest)' : 'Sorted: Oldest date first (click for newest)'}
+                        >
+                          <span>Date Created</span>
+                          {dateSort === 'newest' ? (
+                            <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                          ) : (
+                            <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                          )}
+                        </button>
+                      )}
                     </th>
                     <th className="text-left px-3 py-2 font-semibold">Stay</th>
                     <th className="text-left px-3 py-2 font-semibold">Total Due</th>

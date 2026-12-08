@@ -54,7 +54,7 @@ const PAP_ADMIN_OVERFLOW: NavItem[] = [
 // ── Assistant Staff: Arrival Queue + Pending Pick-up ─────────────────────────
 const ASSISTANT_STAFF_MAIN: NavItem[] = [
   { to: '/pap/dispatch', search: { tab: 'arrival' }, label: 'Arrival Queue', icon: Inbox },
-  { to: '/pap/dispatch', search: { tab: 'internal' }, label: 'Pending Pick-up', icon: Package },
+  { to: '/pap/dispatch', search: { tab: 'internal', status: 'pending' }, label: 'Pending Pick-up', icon: Package },
 ];
 const ASSISTANT_STAFF_OVERFLOW: NavItem[] = [];
 
