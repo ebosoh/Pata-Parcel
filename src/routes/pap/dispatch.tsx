@@ -1169,7 +1169,7 @@ export function PapDispatchPage() {
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="flex items-center justify-end gap-1.5">
-                            <AdminParcelControls parcel={parcel} onChanged={refetch} />
+                            <AdminParcelControls parcel={parcel} onChanged={refetch} compact />
                             <Button
                               asChild
                               size="icon"

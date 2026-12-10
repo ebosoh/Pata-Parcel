@@ -12,6 +12,11 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { TRACKING_STAGES, SENDING_METHODS, PACKAGE_TYPES } from '@/lib/constants';
+import {
+  canDeleteParcel,
+  canEditParcel,
+  getParcelStageChangeNote,
+} from '@/lib/parcelControls';
 import { notifyPendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import type { Parcel } from '@/types/database';
 
@@ -26,13 +31,15 @@ export function AdminParcelControls({
   onChanged: () => void;
   compact?: boolean;
 }) {
-  const { user, isAdmin } = useAuth();
+  const { user, profile } = useAuth();
+  const canEdit = canEditParcel(profile?.role);
+  const canDelete = canDeleteParcel(profile?.role);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(() => toForm(parcel));
 
-  if (!isAdmin) return null;
+  if (!canEdit) return null;
 
   const set = (k: keyof ReturnType<typeof toForm>, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -60,7 +67,7 @@ export function AdminParcelControls({
     if (!error && form.tracking_status !== parcel.tracking_status && user) {
       await supabase.from('parcel_tracking').insert({
         parcel_id: parcel.id, status: form.tracking_status, updated_by: user.id,
-        notes: 'Stage changed by admin',
+        notes: getParcelStageChangeNote(profile?.role),
       } as any);
     }
     setBusy(false);
@@ -72,6 +79,7 @@ export function AdminParcelControls({
   };
 
   const remove = async () => {
+    if (!canDelete) return;
     setBusy(true);
     const { error } = await (supabase as any).rpc('admin_delete_parcel', { _parcel_id: parcel.id });
     setBusy(false);
@@ -93,19 +101,21 @@ export function AdminParcelControls({
       >
         <Pencil className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> Edit
       </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        className={
-          compact
-            ? 'h-7 px-2 text-[11px] gap-1 text-destructive border-destructive/40 hover:bg-destructive/10 font-medium'
-            : 'h-8 text-xs gap-1 text-destructive border-destructive/40 hover:bg-destructive/10'
-        }
-        onClick={() => setDeleteOpen(true)}
-        title="Delete parcel"
-      >
-        <Trash2 className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> Delete
-      </Button>
+      {canDelete && (
+        <Button
+          size="sm"
+          variant="outline"
+          className={
+            compact
+              ? 'h-7 px-2 text-[11px] gap-1 text-destructive border-destructive/40 hover:bg-destructive/10 font-medium'
+              : 'h-8 text-xs gap-1 text-destructive border-destructive/40 hover:bg-destructive/10'
+          }
+          onClick={() => setDeleteOpen(true)}
+          title="Delete parcel"
+        >
+          <Trash2 className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> Delete
+        </Button>
+      )}
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -157,21 +167,23 @@ export function AdminParcelControls({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {parcel.reference_number}?</AlertDialogTitle>
-            <AlertDialogDescription>This removes the parcel, its tracking history and receipt links. It cannot be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); remove(); }} disabled={busy}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canDelete && (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete {parcel.reference_number}?</AlertDialogTitle>
+              <AlertDialogDescription>This removes the parcel, its tracking history and receipt links. It cannot be undone.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={(e) => { e.preventDefault(); remove(); }} disabled={busy}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }

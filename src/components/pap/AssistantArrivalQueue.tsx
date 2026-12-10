@@ -622,7 +622,7 @@ export function AssistantArrivalQueue({
                       </TableCell>
                       <TableCell className="text-right pr-4 whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5 justify-end">
-                          <AdminParcelControls parcel={parcel} onChanged={onRefetch} />
+                          <AdminParcelControls parcel={parcel} onChanged={onRefetch} compact />
                           <Button
                             size="sm"
                             onClick={() => void runReceive([parcel.id])}
