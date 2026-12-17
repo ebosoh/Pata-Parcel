@@ -29,6 +29,7 @@ function LoginPage() {
     verifyOTP, 
     signInWithEmail, 
     signUpWithEmail,
+    resendConfirmation,
     resetPassword,
     loading, 
     error, 
@@ -72,6 +73,7 @@ function LoginPage() {
       onSignInWithEmail={signInWithEmail}
       onSignUpWithEmail={signUpWithEmail}
       onResetPassword={resetPassword}
+      onResendConfirmation={resendConfirmation}
       loading={loading}
       error={error}
       initialMode={mode === 'signup' ? 'signup' : 'signin'}

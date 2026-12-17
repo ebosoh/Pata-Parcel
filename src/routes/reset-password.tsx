@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Package, Loader2, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { emailLinkProblem } from '@/lib/authFlow';
 
 export const Route = createFileRoute('/reset-password')({
   head: () => ({
@@ -32,6 +33,18 @@ function ResetPasswordPage() {
   // Supabase embeds the recovery token in the URL hash on redirect.
   // onAuthStateChange fires RECOVERY which gives us a valid session.
   useEffect(() => {
+    // A used or expired link comes back with the reason in the address.
+    if (emailLinkProblem(window.location.hash)) {
+      setSessionError('expired');
+      return;
+    }
+    // Never leave the person on an endless spinner when no reset session arrives.
+    const giveUp = setTimeout(() => {
+      supabase.auth.getSession().then(({ data }) => {
+        if (!data.session) setSessionError('expired');
+      });
+    }, 8000);
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'PASSWORD_RECOVERY') {
@@ -50,7 +63,10 @@ function ResetPasswordPage() {
       if (data.session) setSessionReady(true);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(giveUp);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,7 +91,7 @@ function ResetPasswordPage() {
 
   const displayError = localError || error;
 
-  if (sessionError) {
+  if (sessionError && !sessionReady) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-8">
         <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-sm text-center space-y-4">

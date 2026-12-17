@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { User, Session } from '@supabase/supabase-js';
 import type { Profile, UserRole } from '@/types/database';
-import { deferredAuthUpdate } from '@/lib/authFlow';
+import { deferredAuthUpdate, signInProblem } from '@/lib/authFlow';
 
 interface AuthState {
   user: User | null;
@@ -137,7 +137,7 @@ export function useAuth() {
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     setState(prev => ({ ...prev, loading: true, error: null }));
     const { data, error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
@@ -154,12 +154,24 @@ export function useAuth() {
       setState(prev => ({
         ...prev,
         loading: false,
-        error: error?.message ?? 'Sign in failed',
+        error: signInProblem(error).message,
       }));
     }
 
     return { data, error };
   }, [fetchProfile]);
+
+  // Send the account confirmation email again
+  const resendConfirmation = useCallback(async (email: string) => {
+    setState(prev => ({ ...prev, loading: true, error: null }));
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/login` },
+    });
+    setState(prev => ({ ...prev, loading: false, error: error?.message ?? null }));
+    return { error };
+  }, []);
 
   // Sign up with Email / Password
   const signUpWithEmail = useCallback(async (email: string, password: string, initialProfile: {
@@ -171,7 +183,7 @@ export function useAuth() {
   }) => {
     setState(prev => ({ ...prev, loading: true, error: null }));
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/login`,
@@ -251,7 +263,7 @@ export function useAuth() {
   // Send password reset email
   const resetPassword = useCallback(async (email: string) => {
     setState(prev => ({ ...prev, loading: true, error: null }));
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     setState(prev => ({ ...prev, loading: false, error: error?.message ?? null }));
@@ -292,6 +304,7 @@ export function useAuth() {
     verifyOTP,
     signInWithEmail,
     signUpWithEmail,
+    resendConfirmation,
     updateProfile,
     resetPassword,
     updatePassword,

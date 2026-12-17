@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { manageSellerActivation } from '@/lib/sellerActivation.functions';
+import { supabase } from '@/lib/supabase';
 import type { SellerAccountStatus } from '@/lib/sellerActivation';
 
 interface AdminSellerActivationProps {
@@ -32,6 +33,7 @@ export function AdminSellerActivation({
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
+  const [sendingReset, setSendingReset] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -76,6 +78,21 @@ export function AdminSellerActivation({
       setError(err instanceof Error ? err.message : 'Unable to activate this account.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const sendReset = async () => {
+    if (!status?.email) return;
+    setSendingReset(true);
+    setError('');
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(status.email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setSendingReset(false);
+    if (resetError) {
+      setError(resetError.message || 'Unable to send the password reset email.');
+    } else {
+      toast.success(`Password reset email sent to ${status.email}. Ask the seller to open the newest email.`);
     }
   };
 
@@ -129,6 +146,17 @@ export function AdminSellerActivation({
             </div>
           </div>
         ))}
+      {!loading && status?.email && !status.blocked && (
+        <div className="space-y-1">
+          <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" disabled={sendingReset} onClick={sendReset}>
+            {sendingReset ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+            {sendingReset ? 'Sending…' : 'Send Password Reset Email'}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Use this when the seller cannot sign in. The email lets them choose a new password and also confirms their account.
+          </p>
+        </div>
+      )}
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-destructive">

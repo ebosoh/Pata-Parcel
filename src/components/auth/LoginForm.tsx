@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Package, ArrowRight, Loader2, Phone, Mail, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { isValidKenyanPhone } from '@/lib/constants';
-import { signupOutcome, type SignupResultData } from '@/lib/authFlow';
+import { emailLinkProblem, signInProblem, signupOutcome, type SignInProblem, type SignupResultData } from '@/lib/authFlow';
 import { trackUserLogin, trackUserSignUp } from '@/lib/analytics';
 
 interface LoginFormProps {
@@ -13,6 +13,7 @@ interface LoginFormProps {
   onSignInWithEmail?: (email: string, pass: string) => Promise<{ error: { message: string } | null; data: unknown }>;
   onSignUpWithEmail?: (email: string, pass: string, profile: any) => Promise<{ error: { message: string } | null; data: SignupResultData }>;
   onResetPassword?: (email: string) => Promise<{ error: { message: string } | null }>;
+  onResendConfirmation?: (email: string) => Promise<{ error: { message: string } | null }>;
   loading: boolean;
   error: string | null;
   initialMode?: 'signin' | 'signup';
@@ -24,6 +25,7 @@ export function LoginForm({
   onSignInWithEmail,
   onSignUpWithEmail,
   onResetPassword,
+  onResendConfirmation,
   loading,
   error,
   initialMode = 'signin',
@@ -39,7 +41,11 @@ export function LoginForm({
   // Email state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [problem, setProblem] = useState<SignInProblem | null>(null);
+  const [repeatSignup, setRepeatSignup] = useState(false);
+  const [linkFailed, setLinkFailed] = useState(false);
   const [ownerName, setOwnerName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [sellerPhone, setSellerPhone] = useState('');
@@ -56,7 +62,40 @@ export function LoginForm({
     setLocalError(null);
     setNotice(null);
     setResetSent(false);
+    setProblem(null);
   }, [initialMode]);
+
+  // An emailed link that no longer works returns here with the reason in the address.
+  useEffect(() => {
+    const message = emailLinkProblem(window.location.hash);
+    if (!message) return;
+    setNotice(message);
+    setLinkFailed(true);
+  }, []);
+
+  const handleResend = async () => {
+    setLocalError(null);
+    if (!email.trim()) {
+      setLocalError('Enter your email address first, then ask for a new link.');
+      return;
+    }
+    if (onResendConfirmation) {
+      const { error } = await onResendConfirmation(email);
+      if (!error) {
+        setProblem(null);
+        setLinkFailed(false);
+        setNotice(`If ${email.trim()} still needs confirming, a new link is on its way. Use only the newest email.`);
+      }
+    }
+  };
+
+  const openForgot = () => {
+    setEmailMode('forgot');
+    setForgotEmail(email);
+    setLocalError(null);
+    setNotice(null);
+    setProblem(null);
+  };
 
   // Forgot password submit
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -112,6 +151,7 @@ export function LoginForm({
     e.preventDefault();
     setLocalError(null);
     setNotice(null);
+    setProblem(null);
 
     if (!email || !password) {
       setLocalError('Please enter both email and password');
@@ -127,6 +167,10 @@ export function LoginForm({
         setLocalError('Please enter a valid phone number (07XX / 01XX)');
         return;
       }
+      if (password !== confirmPassword) {
+        setLocalError('The two passwords do not match. Please type them again.');
+        return;
+      }
       if (onSignUpWithEmail) {
         const { data, error: signUpError } = await onSignUpWithEmail(email, password, {
           owner_name: ownerName.trim(),
@@ -135,7 +179,8 @@ export function LoginForm({
         });
         if (!signUpError) {
           const outcome = signupOutcome(data);
-          setSignupDone(outcome === 'confirmation-required');
+          setRepeatSignup(outcome === 'already-registered-unconfirmed');
+          setSignupDone(outcome === 'confirmation-required' || outcome === 'already-registered-unconfirmed');
           if (outcome === 'signed-in' || outcome === 'confirmation-required') {
             trackUserSignUp('email');
           }
@@ -153,6 +198,8 @@ export function LoginForm({
         const { error: signInError } = await onSignInWithEmail(email, password);
         if (!signInError) {
           trackUserLogin('email');
+        } else {
+          setProblem(signInProblem(signInError).kind);
         }
       }
     }
@@ -183,6 +230,20 @@ export function LoginForm({
         {displayError && (
           <div className="mb-4 text-xs text-destructive bg-destructive/10 p-2.5 rounded-lg border border-destructive/20">
             {displayError}
+          </div>
+        )}
+        {emailMode === 'signin' && !signupDone && (problem === 'wrong-credentials' || problem === 'unconfirmed' || linkFailed) && (
+          <div className="mb-4 grid gap-2">
+            {problem === 'wrong-credentials' && (
+              <Button type="button" variant="outline" className="h-11 w-full text-xs font-semibold" onClick={openForgot}>
+                Set a new password
+              </Button>
+            )}
+            {(problem === 'unconfirmed' || linkFailed) && (
+              <Button type="button" variant="outline" className="h-11 w-full text-xs font-semibold" disabled={loading} onClick={handleResend}>
+                Send a new confirmation link
+              </Button>
+            )}
           </div>
         )}
 
@@ -288,6 +349,13 @@ export function LoginForm({
               We sent a confirmation link to <span className="font-semibold text-foreground">{email}</span>.
                 Click it once to activate your account. The link will open Pata Parcel and sign you in.
             </p>
+            {repeatSignup && (
+              <p role="status" className="rounded-lg border border-border bg-muted p-3 text-left text-xs text-foreground">
+                This email was already registered earlier. Use only the newest email we sent — older links no longer work.
+                Your password is still the one you chose the first time. If you are not sure of it, tap
+                “Forgot password?” on the sign-in page to set a new one.
+              </p>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -382,6 +450,22 @@ export function LoginForm({
               </div>
             </div>
 
+            {emailMode === 'signup' && (
+              <div className="space-y-1">
+                <Label htmlFor="em_pass2" className="text-xs font-medium">Confirm Password</Label>
+                <Input
+                  id="em_pass2"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  className="h-9 text-xs"
+                />
+              </div>
+            )}
+
             <Button
               type="submit"
               disabled={loading}
@@ -404,6 +488,7 @@ export function LoginForm({
                   setEmailMode(emailMode === 'signin' ? 'signup' : 'signin');
                   setLocalError(null);
                   setNotice(null);
+                  setProblem(null);
                 }}
                 className="h-auto whitespace-normal text-xs text-primary font-semibold"
               >
@@ -416,12 +501,7 @@ export function LoginForm({
                   <Button
                     type="button"
                     variant="link"
-                    onClick={() => {
-                      setEmailMode('forgot');
-                      setForgotEmail(email);
-                      setLocalError(null);
-                      setNotice(null);
-                    }}
+                    onClick={openForgot}
                     className="h-auto text-xs text-muted-foreground hover:text-primary"
                   >
                     Forgot password?
