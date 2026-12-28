@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { saveDispatchDriver } from '@/lib/drivers';
+import { CUSTOM_SELLER_NOTE_PREFIX, extractCustomSellerFromNote } from '@/lib/internalPickup';
 import { notifyPendingReceiptsChanged } from '@/lib/pendingReceiptsEvents';
 import type { Parcel, ParcelTracking, ParcelReceipt, TrackingStatus, Destination } from '@/types/database';
 import type { CreateParcelInput } from '@/hooks/useParcels';
@@ -120,8 +121,41 @@ export function usePapOperations(staffUserId?: string | null) {
         }
       }
 
+      // Resolve custom seller names from parcel_tracking notes for staff parcels
+      // that don't yet have the custom_seller_name column populated.
+      const customSellerMap = new Map<string, string>();
+      const staffIdsNeedingNoteLookup = (parcelsData || [])
+        .filter(
+          (p: any) =>
+            (p.order_source === 'staff' || p.order_source === 'pap_staff') &&
+            !p.custom_seller_name,
+        )
+        .map((p: any) => p.id as string);
+
+      if (staffIdsNeedingNoteLookup.length > 0) {
+        try {
+          const { data: trackingNotes } = await supabase
+            .from('parcel_tracking')
+            .select('parcel_id, notes')
+            .in('parcel_id', staffIdsNeedingNoteLookup)
+            .ilike('notes', `${CUSTOM_SELLER_NOTE_PREFIX}%`);
+
+          if (trackingNotes) {
+            trackingNotes.forEach(tn => {
+              const extracted = extractCustomSellerFromNote(tn.notes);
+              if (extracted && !customSellerMap.has(tn.parcel_id)) {
+                customSellerMap.set(tn.parcel_id, extracted);
+              }
+            });
+          }
+        } catch (noteErr) {
+          console.warn('Could not load custom seller notes:', noteErr);
+        }
+      }
+
       const combined: ParcelWithSeller[] = (parcelsData || []).map(p => ({
         ...p,
+        custom_seller_name: p.custom_seller_name || customSellerMap.get(p.id) || null,
         seller: sellerMap.get(p.seller_id) || null,
       }));
 
@@ -549,11 +583,14 @@ export function usePapOperations(staffUserId?: string | null) {
           } as any)
           .eq('id', parcel.id);
 
+        const customSeller = restInput.custom_seller_name?.trim();
         await supabase.from('parcel_tracking').insert({
           parcel_id: parcel.id,
           status: 'sorting' as TrackingStatus,
           updated_by: staffUserId,
-          notes: 'Dispatch created directly by PAP staff and received into sorting hub',
+          notes: customSeller
+            ? `${CUSTOM_SELLER_NOTE_PREFIX} ${customSeller}`
+            : 'Dispatch created directly by PAP staff and received into sorting hub',
         } as any);
       } catch (sortErr) {
         console.warn('Could not update status to sorting:', sortErr);

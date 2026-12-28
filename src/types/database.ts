@@ -61,6 +61,7 @@ export type Database = {
           id: string;
           reference_number: string;
           seller_id: string;
+          custom_seller_name?: string | null;
           buyer_name: string;
           buyer_phone: string;
           destination: string;

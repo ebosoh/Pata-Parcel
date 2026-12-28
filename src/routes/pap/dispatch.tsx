@@ -1183,6 +1183,7 @@ export function PapDispatchPage() {
                                 text={buildInternalPickupWhatsAppMessage(
                                   parcel.reference_number,
                                   parcel.seller?.business_name || parcel.seller?.owner_name,
+                                  parcel.custom_seller_name,
                                 )}
                                 title="Chat with buyer on WhatsApp"
                                 aria-label={`WhatsApp ${parcel.buyer_name}`}
@@ -1334,6 +1335,7 @@ export function PapDispatchPage() {
                           text={buildInternalPickupWhatsAppMessage(
                             parcel.reference_number,
                             parcel.seller?.business_name || parcel.seller?.owner_name,
+                            parcel.custom_seller_name,
                           )}
                           title="Chat with buyer on WhatsApp"
                         >

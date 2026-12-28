@@ -29,6 +29,20 @@ export function formatStay(createdAt: string, now: Date = new Date()): string {
   return `${days} day${days === 1 ? '' : 's'}${hrs ? ` ${hrs} hr${hrs === 1 ? '' : 's'}` : ''}`;
 }
 
+export const CUSTOM_SELLER_NOTE_PREFIX =
+  'Dispatch created directly by PAP staff for custom seller:';
+
+/** Extracts the full custom seller name from a staff parcel tracking note, if present. */
+export function extractCustomSellerFromNote(notes?: string | null): string | null {
+  if (!notes) return null;
+  const trimmed = notes.trim();
+  if (!trimmed.toLowerCase().startsWith(CUSTOM_SELLER_NOTE_PREFIX.toLowerCase())) {
+    return null;
+  }
+  const name = trimmed.slice(CUSTOM_SELLER_NOTE_PREFIX.length).trim();
+  return name || null;
+}
+
 export function extractRefSellerName(referenceNumber?: string | null, fallback?: string | null): string {
   const trimmed = referenceNumber?.trim();
   if (trimmed) {
@@ -53,10 +67,14 @@ export function internalPickupReference(
 export function buildInternalPickupWhatsAppMessage(
   referenceNumber?: string | null,
   sellerName?: string | null,
+  customSellerName?: string | null,
 ): string {
-  // Prefer the seller's Business Name (with Owner as the caller's fallback)
-  // over the tracking-code prefix, which is often the owner's personal name.
-  const name = sellerName?.trim() || extractRefSellerName(referenceNumber);
+  // Prefer custom seller name (for unregistered sellers), then the seller's
+  // Business Name (with Owner as the caller's fallback), over the tracking-code prefix.
+  const name =
+    customSellerName?.trim() ||
+    sellerName?.trim() ||
+    extractRefSellerName(referenceNumber);
   return [
     'Hi,',
     `Your parcel from ${name} is ready for pickup!`,

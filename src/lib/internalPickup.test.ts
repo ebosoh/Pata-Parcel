@@ -4,6 +4,7 @@ import {
   INTERNAL_PICKUP_GRACE_DAYS,
   STAFF_SENDING_FEE,
   buildInternalPickupWhatsAppMessage,
+  extractCustomSellerFromNote,
   formatStay,
   internalPickupTotalDue,
   internalPickupReference,
@@ -39,6 +40,27 @@ test('WhatsApp message uses Business Name instead of the owner-based tracking-co
   const msg = buildInternalPickupWhatsAppMessage('HudsonEboso-012548', 'Hudson Fashion');
   assert.ok(msg.includes('Your parcel from Hudson Fashion is ready for pickup!'));
   assert.ok(!msg.includes('Your parcel from HudsonEboso'));
+});
+
+test('WhatsApp message uses full custom seller name instead of ref prefix or pata_parcel', () => {
+  const msg = buildInternalPickupWhatsAppMessage('pata_parcel-000202', 'pata_parcel', 'Jane Doe');
+  assert.ok(msg.includes('Your parcel from Jane Doe is ready for pickup!'));
+  assert.ok(!msg.includes('pata_parcel'));
+
+  const msgFromFirstNameRef = buildInternalPickupWhatsAppMessage('Jane-000203', 'Assistant Staff', 'Jane Doe');
+  assert.ok(msgFromFirstNameRef.includes('Your parcel from Jane Doe is ready for pickup!'));
+});
+
+test('extractCustomSellerFromNote extracts full name from staff tracking note', () => {
+  assert.equal(
+    extractCustomSellerFromNote('Dispatch created directly by PAP staff for custom seller: Jane Doe'),
+    'Jane Doe',
+  );
+  assert.equal(
+    extractCustomSellerFromNote('Dispatch created directly by PAP staff and received into sorting hub'),
+    null,
+  );
+  assert.equal(extractCustomSellerFromNote(null), null);
 });
 
 test('stay is shown in hours under a day and in days after', () => {
