@@ -6,6 +6,7 @@ import {
   buildInternalPickupWhatsAppMessage,
   formatStay,
   internalPickupTotalDue,
+  internalPickupReference,
   isInternalPickup,
 } from './internalPickup.ts';
 
@@ -44,6 +45,18 @@ test('stay is shown in hours under a day and in days after', () => {
   assert.equal(formatStay(ago(5), now), '5 hrs');
   assert.equal(formatStay(ago(24 * 4), now), '4 days');
   assert.equal(formatStay(ago(24 * 2 + 3), now), '2 days 3 hrs');
+});
+
+test('Internal Pick-up Ref uses the full Business Name and keeps the unique number', () => {
+  assert.equal(internalPickupReference('HudsonEboso-012548', 'L and L'), 'L and L-012548');
+  assert.equal(internalPickupReference('Owner-000970', "Cate's thrift"), "Cate's thrift-000970");
+  assert.equal(internalPickupReference('Owner-000971', '  Cate’s thrift  '), 'Cate’s thrift-000971');
+});
+
+test('Internal Pick-up Ref retains the original code when no Business Name is saved', () => {
+  assert.equal(internalPickupReference('HudsonEboso-012548', '  '), 'HudsonEboso-012548');
+  assert.equal(internalPickupReference(null, 'L and L'), 'L and L');
+  assert.equal(internalPickupReference(null, null), 'PAP-PENDING');
 });
 
 test('only staff-created dispatches count as internal pick-up', () => {

@@ -38,6 +38,18 @@ export function extractRefSellerName(referenceNumber?: string | null, fallback?:
   return fallback?.trim() || 'your seller';
 }
 
+/** Display the Business Name prefix without changing the stored tracking code. */
+export function internalPickupReference(
+  referenceNumber?: string | null,
+  businessName?: string | null,
+): string {
+  const reference = referenceNumber?.trim();
+  const business = businessName?.trim();
+  if (!business) return reference || 'PAP-PENDING';
+  const suffix = reference?.match(/-([0-9]+)$/)?.[1];
+  return suffix ? `${business}-${suffix}` : business;
+}
+
 export function buildInternalPickupWhatsAppMessage(
   referenceNumber?: string | null,
   sellerName?: string | null,
