@@ -81,6 +81,11 @@ test('Internal Pick-up Ref retains the original code when no Business Name is sa
   assert.equal(internalPickupReference(null, null), 'PAP-PENDING');
 });
 
+test('Internal Pick-up Ref preserves custom seller Ref # instead of staff business name', () => {
+  assert.equal(internalPickupReference('Test-001901', 'Pata_Parcel', 'Test'), 'Test-001901');
+  assert.equal(internalPickupReference('Jane-001902', 'Pata_Parcel', 'Jane Doe'), 'Jane-001902');
+});
+
 test('only staff-created dispatches count as internal pick-up', () => {
   assert.equal(isInternalPickup({ order_source: 'staff' }), true);
   assert.equal(isInternalPickup({ order_source: 'seller' }), false);

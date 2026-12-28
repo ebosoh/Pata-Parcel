@@ -363,7 +363,7 @@ export function PapDispatchPage() {
         const matchBuyerPhone = p.buyer_phone?.includes(q);
         const matchDest = p.destination?.toLowerCase().includes(q);
         const matchRef = p.reference_number?.toLowerCase().includes(q) ||
-          (activeTab === 'internal' && internalPickupReference(p.reference_number, p.seller?.business_name).toLowerCase().includes(q));
+          (activeTab === 'internal' && internalPickupReference(p.reference_number, p.seller?.business_name, p.custom_seller_name).toLowerCase().includes(q));
         const matchSeller = p.seller?.business_name?.toLowerCase().includes(q);
         return matchBuyer || matchBuyerPhone || matchDest || matchRef || matchSeller;
       });
@@ -1151,7 +1151,7 @@ export function PapDispatchPage() {
                       <tr key={parcel.id} className="hover:bg-muted/20 transition-colors">
                         <td className="px-3 py-2.5">
                           <span className="font-mono font-bold text-primary text-[11px]">
-                            {internalPickupReference(parcel.reference_number, parcel.seller?.business_name)}
+                            {internalPickupReference(parcel.reference_number, parcel.seller?.business_name, parcel.custom_seller_name)}
                           </span>
                         </td>
                         <td className="px-3 py-2.5">
@@ -1276,7 +1276,7 @@ export function PapDispatchPage() {
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs font-bold text-primary">
                     {activeTab === 'internal'
-                      ? internalPickupReference(parcel.reference_number, parcel.seller?.business_name)
+                      ? internalPickupReference(parcel.reference_number, parcel.seller?.business_name, parcel.custom_seller_name)
                       : parcel.reference_number || 'PAP-PARCEL'}
                   </span>
                   <div className="flex items-center gap-1.5">

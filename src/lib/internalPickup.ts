@@ -56,8 +56,10 @@ export function extractRefSellerName(referenceNumber?: string | null, fallback?:
 export function internalPickupReference(
   referenceNumber?: string | null,
   businessName?: string | null,
+  customSellerName?: string | null,
 ): string {
   const reference = referenceNumber?.trim();
+  if (customSellerName?.trim()) return reference || 'PAP-PENDING';
   const business = businessName?.trim();
   if (!business) return reference || 'PAP-PENDING';
   const suffix = reference?.match(/-([0-9]+)$/)?.[1];
