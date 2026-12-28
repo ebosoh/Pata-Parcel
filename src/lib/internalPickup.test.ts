@@ -34,6 +34,12 @@ test('WhatsApp message reflects the 4-day collection fee window', () => {
   assert.ok(msg.includes('within 4 days'));
 });
 
+test('WhatsApp message uses Business Name instead of the owner-based tracking-code prefix', () => {
+  const msg = buildInternalPickupWhatsAppMessage('HudsonEboso-012548', 'Hudson Fashion');
+  assert.ok(msg.includes('Your parcel from Hudson Fashion is ready for pickup!'));
+  assert.ok(!msg.includes('Your parcel from HudsonEboso'));
+});
+
 test('stay is shown in hours under a day and in days after', () => {
   assert.equal(formatStay(ago(5), now), '5 hrs');
   assert.equal(formatStay(ago(24 * 4), now), '4 days');

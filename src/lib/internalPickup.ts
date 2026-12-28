@@ -40,9 +40,11 @@ export function extractRefSellerName(referenceNumber?: string | null, fallback?:
 
 export function buildInternalPickupWhatsAppMessage(
   referenceNumber?: string | null,
-  sellerFallback?: string | null,
+  sellerName?: string | null,
 ): string {
-  const name = extractRefSellerName(referenceNumber, sellerFallback);
+  // Prefer the seller's Business Name (with Owner as the caller's fallback)
+  // over the tracking-code prefix, which is often the owner's personal name.
+  const name = sellerName?.trim() || extractRefSellerName(referenceNumber);
   return [
     'Hi,',
     `Your parcel from ${name} is ready for pickup!`,
