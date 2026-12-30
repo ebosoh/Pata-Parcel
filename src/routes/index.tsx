@@ -129,7 +129,7 @@ function LandingPage() {
               </div>
 
               {/* Main Headline */}
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground leading-[1.12]">
+              <h1 className="text-[1.3125rem] sm:text-[2.1rem] lg:text-[2.625rem] font-black tracking-tight text-foreground leading-[1.12]">
                 Turn Social Media Orders into{' '}
                 <span className="bg-gradient-to-r from-primary via-emerald-600 to-teal-500 bg-clip-text text-transparent">
                   Same-Day Countrywide Dispatches
