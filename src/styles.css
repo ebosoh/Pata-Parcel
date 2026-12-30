@@ -230,3 +230,30 @@
   animation-delay: 0.9s;
 }
 
+/* Continuous 3D Perspective Wheel Spin Effect for Hero Boda Boda */
+@keyframes heroWheelSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hero-wheel-spinner {
+  animation: heroWheelSpin 0.48s linear infinite;
+  will-change: transform;
+}
+
+.hero-wheel-spinner-fast {
+  animation: heroWheelSpin 0.34s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-wheel-spinner,
+  .hero-wheel-spinner-fast {
+    animation: none;
+  }
+}
+

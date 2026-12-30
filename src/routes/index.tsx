@@ -98,7 +98,7 @@ function LandingPage() {
                 <div className="pointer-events-none absolute inset-x-10 bottom-4 top-6 rounded-full bg-gradient-to-tr from-primary/20 via-secondary/20 to-emerald-400/15 blur-3xl opacity-80" />
 
                 <div
-                  className="relative overflow-hidden rounded-3xl transition-transform duration-700 ease-out hover:scale-[1.015]"
+                  className="relative aspect-[1344/756] w-full max-w-[764px] mx-auto overflow-hidden rounded-3xl transition-transform duration-700 ease-out hover:scale-[1.015]"
                   style={{
                     WebkitMaskImage:
                       'radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, transparent 100%)',
@@ -109,12 +109,97 @@ function LandingPage() {
                   <img
                     src="/hero-boda-pata-parcel.jpg"
                     alt="Pata-Parcel Door to Door 3D Boda Boda rider delivering parcels across Nairobi"
-                    width={1376}
-                    height={768}
+                    width={1344}
+                    height={756}
                     loading="eager"
                     fetchPriority="high"
-                    className="w-full h-auto max-h-[430px] object-contain mx-auto select-none drop-shadow-[0_20px_35px_rgba(30,55,13,0.12)]"
+                    className="h-full w-full object-cover select-none drop-shadow-[0_20px_35px_rgba(30,55,13,0.12)]"
                   />
+
+                  {/* Rear Wheel Continuous Perspective Spin Overlay (masked clear of chrome exhaust) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: '43.3%',
+                      top: '69.2%',
+                      width: '11.2%',
+                      aspectRatio: '1 / 1',
+                      transform: 'translate(-50%, -50%) scaleX(0.69) rotate(-4deg)',
+                      clipPath: 'polygon(0% 56%, 54% 72%, 100% 48%, 100% 100%, 0% 100%)',
+                    }}
+                  >
+                    <div
+                      className="hero-wheel-spinner h-full w-full rounded-full"
+                      style={{
+                        background:
+                          'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.42) 0deg 14deg, rgba(163,230,53,0.22) 14deg 28deg, rgba(0,0,0,0) 28deg 72deg)',
+                        WebkitMaskImage:
+                          'radial-gradient(circle, transparent 34%, rgba(0,0,0,0.9) 56%, rgba(0,0,0,0.95) 86%, transparent 98%)',
+                        maskImage:
+                          'radial-gradient(circle, transparent 34%, rgba(0,0,0,0.9) 56%, rgba(0,0,0,0.95) 86%, transparent 98%)',
+                        mixBlendMode: 'screen',
+                        opacity: 0.72,
+                      }}
+                    />
+                    {/* Secondary subtle rim-glint strobe for high-RPM illusion */}
+                    <div
+                      className="hero-wheel-spinner-fast absolute inset-[3%] rounded-full"
+                      style={{
+                        background:
+                          'conic-gradient(from 12deg, transparent 0deg 260deg, rgba(242,201,76,0.48) 290deg, rgba(255,255,255,0.6) 318deg, transparent 355deg)',
+                        WebkitMaskImage:
+                          'radial-gradient(circle, transparent 78%, #000 88%, transparent 97%)',
+                        maskImage:
+                          'radial-gradient(circle, transparent 78%, #000 88%, transparent 97%)',
+                        mixBlendMode: 'screen',
+                        opacity: 0.75,
+                      }}
+                    />
+                  </div>
+
+                  {/* Front Wheel Continuous Perspective Spin Overlay */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: '70.5%',
+                      top: '75.8%',
+                      width: '14.3%',
+                      aspectRatio: '1 / 1',
+                      transform: 'translate(-50%, -50%) scaleX(0.84) rotate(-5deg)',
+                    }}
+                  >
+                    {/* Soft spinning spoke blur */}
+                    <div
+                      className="hero-wheel-spinner h-full w-full rounded-full"
+                      style={{
+                        background:
+                          'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.48) 0deg 16deg, rgba(242,201,76,0.22) 16deg 26deg, rgba(0,0,0,0) 26deg 72deg)',
+                        WebkitMaskImage:
+                          'radial-gradient(circle, transparent 36%, rgba(0,0,0,0.88) 54%, rgba(0,0,0,0.98) 88%, transparent 98%)',
+                        maskImage:
+                          'radial-gradient(circle, transparent 36%, rgba(0,0,0,0.88) 54%, rgba(0,0,0,0.98) 88%, transparent 98%)',
+                        mixBlendMode: 'screen',
+                        opacity: 0.76,
+                      }}
+                    />
+                    {/* Crisp spinning rim-highlight ring for realistic speed feel */}
+                    <div
+                      className="hero-wheel-spinner-fast absolute inset-[2%] rounded-full"
+                      style={{
+                        background:
+                          'conic-gradient(from 0deg, transparent 0deg 220deg, rgba(163,230,53,0.42) 258deg, rgba(255,255,255,0.72) 295deg, rgba(242,201,76,0.45) 330deg, transparent 358deg)',
+                        WebkitMaskImage:
+                          'radial-gradient(circle, transparent 81%, #000 90%, transparent 98%)',
+                        maskImage:
+                          'radial-gradient(circle, transparent 81%, #000 90%, transparent 98%)',
+                        mixBlendMode: 'screen',
+                        opacity: 0.85,
+                      }}
+                    />
+                  </div>
+
                   {/* Smooth bottom melt so the road ribbon dissolves into the headline area */}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-20 bg-gradient-to-t from-background via-background/60 to-transparent" />
                 </div>
