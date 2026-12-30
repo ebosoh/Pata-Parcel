@@ -94,18 +94,7 @@ function LandingPage() {
             <div className="flex flex-col items-center text-center max-w-4xl mx-auto gap-5 sm:gap-6">
               {/* ── 3D DOOR TO DOOR BODA BODA HERO GRAPHIC ─────────────────── */}
               <div className="relative w-full max-w-3xl mx-auto pt-1 pb-2">
-                {/* Soft corporate green & gold radial aura behind the bike */}
-                <div className="pointer-events-none absolute inset-x-10 bottom-4 top-6 rounded-full bg-gradient-to-tr from-primary/20 via-secondary/20 to-emerald-400/15 blur-3xl opacity-80" />
-
-                <div
-                  className="relative aspect-[1344/756] w-full max-w-[764px] mx-auto overflow-hidden rounded-3xl transition-transform duration-700 ease-out hover:scale-[1.015]"
-                  style={{
-                    WebkitMaskImage:
-                      'radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, transparent 100%)',
-                    maskImage:
-                      'radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, transparent 100%)',
-                  }}
-                >
+                <div className="relative aspect-[1344/756] w-full max-w-[764px] mx-auto transition-transform duration-700 ease-out hover:scale-[1.015]">
                   <img
                     src="/hero-boda-pata-parcel.jpg"
                     alt="Pata-Parcel Door to Door 3D Boda Boda rider delivering parcels across Nairobi"
@@ -113,7 +102,13 @@ function LandingPage() {
                     height={756}
                     loading="eager"
                     fetchPriority="high"
-                    className="h-full w-full object-cover select-none drop-shadow-[0_20px_35px_rgba(30,55,13,0.12)]"
+                    className="h-full w-full object-cover select-none mix-blend-multiply dark:mix-blend-normal"
+                    style={{
+                      WebkitMaskImage:
+                        'radial-gradient(ellipse 88% 82% at 50% 50%, #000 58%, rgba(0,0,0,0.8) 74%, transparent 100%)',
+                      maskImage:
+                        'radial-gradient(ellipse 88% 82% at 50% 50%, #000 58%, rgba(0,0,0,0.8) 74%, transparent 100%)',
+                    }}
                   />
 
                   {/* Rear Wheel Continuous Perspective Spin Overlay (masked clear of chrome exhaust) */}
@@ -199,9 +194,6 @@ function LandingPage() {
                       }}
                     />
                   </div>
-
-                  {/* Smooth bottom melt so the road ribbon dissolves into the headline area */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-20 bg-gradient-to-t from-background via-background/60 to-transparent" />
                 </div>
 
                 {/* Subtle Door to Door floating pill caption */}
