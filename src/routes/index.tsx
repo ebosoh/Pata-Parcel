@@ -101,6 +101,42 @@ function LandingPage() {
                 <span className="text-foreground/80 font-medium">TikTok · IG · WhatsApp · FB</span>
               </div>
 
+              {/* ── 3D DOOR TO DOOR BODA BODA HERO GRAPHIC ─────────────────── */}
+              <div className="relative w-full max-w-3xl lg:max-w-4xl mx-auto pt-1 pb-0 sm:-mb-3">
+                {/* Soft corporate green & gold radial aura behind the bike */}
+                <div className="pointer-events-none absolute inset-x-10 bottom-4 top-6 rounded-full bg-gradient-to-tr from-primary/20 via-secondary/20 to-emerald-400/15 blur-3xl opacity-80" />
+
+                <div
+                  className="relative overflow-hidden rounded-3xl transition-transform duration-700 ease-out hover:scale-[1.015]"
+                  style={{
+                    WebkitMaskImage:
+                      'radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, transparent 100%)',
+                    maskImage:
+                      'radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, transparent 100%)',
+                  }}
+                >
+                  <img
+                    src="/hero-boda-pata-parcel.jpg"
+                    alt="Pata-Parcel Door to Door 3D Boda Boda rider delivering parcels across Nairobi"
+                    width={1376}
+                    height={768}
+                    loading="eager"
+                    fetchPriority="high"
+                    className="w-full h-auto object-cover select-none drop-shadow-[0_20px_35px_rgba(30,55,13,0.12)]"
+                  />
+                  {/* Smooth bottom melt so the road ribbon dissolves into the headline area */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-20 bg-gradient-to-t from-background via-background/60 to-transparent" />
+                </div>
+
+                {/* Subtle Door to Door floating pill caption */}
+                <div className="pointer-events-none relative -mt-6 sm:-mt-8 flex justify-center">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/70 bg-background/95 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary shadow-md backdrop-blur-sm">
+                    <Sparkles className="h-3 w-3 text-amber-500 fill-amber-400" />
+                    New: Door to Door Boda Boda Delivery
+                  </span>
+                </div>
+              </div>
+
               {/* Main Headline */}
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground leading-[1.12]">
                 Turn Social Media Orders into{' '}
