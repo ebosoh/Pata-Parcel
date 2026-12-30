@@ -5,8 +5,6 @@ import {
   Building2,
   Smile,
   MapPin,
-  ShieldCheck,
-  TrendingUp,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -105,7 +103,6 @@ export function AnimatedStatsBar() {
     buyers: 0,
     counties: 0,
   });
-  const [liveConnected, setLiveConnected] = useState(false);
   const prevDisplayRef = useRef<StatTargets>({
     downloads: 0,
     parcels: 0,
@@ -151,7 +148,6 @@ export function AnimatedStatsBar() {
         if (cancelled || error || !data || typeof data !== 'object') return;
 
         const payload = data as Partial<Record<StatConfig['id'], unknown>>;
-        setLiveConnected(true);
         setTargets((prev) => ({
           downloads: sanitizeCount(payload.downloads, Math.max(INITIAL_TARGETS.downloads, prev.downloads)),
           parcels: sanitizeCount(payload.parcels, Math.max(INITIAL_TARGETS.parcels, prev.parcels)),
@@ -229,24 +225,6 @@ export function AnimatedStatsBar() {
         />
 
         <div className="relative z-10 p-4 sm:p-6 lg:p-7">
-          {/* Executive Header Strip */}
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
-            <div className="inline-flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-lime-400" />
-              </span>
-              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-lime-200/95">
-                {liveConnected ? 'Live Platform Metrics' : 'Trusted Scale Across Kenya'}
-              </span>
-            </div>
-
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f2c94c]/30 bg-white/[0.06] px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-[#f8e18d] backdrop-blur-sm">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#f2c94c]" />
-              <span>Verified Countrywide Dispatch Network</span>
-            </div>
-          </div>
-
           {/* 5 Elevated Stat Tiles — single row on desktop (lg+) */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
             {STATS.map((stat, index) => {
@@ -310,14 +288,6 @@ export function AnimatedStatsBar() {
                   <span className="mt-0.5 text-[10px] sm:text-[11px] font-medium text-lime-100/70">
                     {stat.sublabel}
                   </span>
-
-                  {/* Live Counting Micro-Badge for dynamic metrics */}
-                  {stat.isLive && (
-                    <span className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-lime-400/25 bg-lime-400/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-lime-200">
-                      <TrendingUp className="h-2.5 w-2.5 text-lime-300" />
-                      Counting Live
-                    </span>
-                  )}
                 </div>
               );
             })}
