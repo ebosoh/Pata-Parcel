@@ -14,7 +14,6 @@ import {
   MapPin,
   Star,
   Quote,
-  Flame,
   Search,
   ExternalLink
 } from 'lucide-react';
@@ -85,7 +84,7 @@ function LandingPage() {
 
       <main className="flex-1">
         {/* ── HERO SECTION ─────────────────────────────────────────────────── */}
-        <section className="relative overflow-hidden pt-8 pb-16 lg:pt-14 lg:pb-24 border-b border-border/60">
+        <section className="relative overflow-hidden pt-2 pb-16 lg:pt-4 lg:pb-24 border-b border-border/60">
           {/* Subtle Ambient Background Gradients */}
           <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[500px] w-[900px] rounded-full bg-gradient-to-b from-primary/15 via-primary/5 to-transparent blur-3xl opacity-70" />
           <div className="pointer-events-none absolute top-1/3 -left-48 h-80 w-80 rounded-full bg-secondary/15 blur-3xl" />
@@ -93,14 +92,6 @@ function LandingPage() {
 
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col items-center text-center max-w-4xl mx-auto space-y-6">
-              {/* Trust Pill Badge */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary shadow-sm backdrop-blur-md">
-                <Flame className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                <span>Kenya's #1 Social Commerce Dispatch Platform</span>
-                <span className="h-1 w-1 rounded-full bg-primary" />
-                <span className="text-foreground/80 font-medium">TikTok · IG · WhatsApp · FB</span>
-              </div>
-
               {/* ── 3D DOOR TO DOOR BODA BODA HERO GRAPHIC ─────────────────── */}
               <div className="relative w-full max-w-3xl lg:max-w-4xl mx-auto pt-1 pb-0 sm:-mb-3">
                 {/* Soft corporate green & gold radial aura behind the bike */}
