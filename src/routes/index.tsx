@@ -208,7 +208,7 @@ function LandingPage() {
                 <div className="pointer-events-none relative z-10 -mt-5 sm:-mt-6 flex justify-center">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/70 bg-background/95 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary shadow-md backdrop-blur-sm">
                     <Sparkles className="h-3 w-3 text-amber-500 fill-amber-400" />
-                    New: Door to Door Boda Boda Delivery
+                    New: Door to Door Delivery!
                   </span>
                 </div>
               </div>
