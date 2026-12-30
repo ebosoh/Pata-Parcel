@@ -75,7 +75,7 @@ function LandingPage() {
       <div className="relative z-50 bg-primary px-4 py-2 text-center text-xs font-semibold text-primary-foreground">
         <div className="mx-auto flex max-w-7xl items-center justify-center gap-2">
           <span className="flex h-2 w-2 rounded-full bg-secondary animate-ping" />
-          <span>Over 10,000+ parcels dispatched across 30+ counties with instant photo receipts on WhatsApp</span>
+          <span>Over 10,000+ parcels dispatched across 30+ counties</span>
         </div>
       </div>
 
